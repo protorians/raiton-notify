@@ -1,0 +1,325 @@
+{
+  "http": {
+    "health": {
+      "method": "GET",
+      "path": "/notify/health"
+    },
+    "send": {
+      "method": "POST",
+      "path": "/notify/send"
+    },
+    "status": {
+      "method": "GET",
+      "path": "/notify/status"
+    },
+    "notifications": {
+      "method": "GET",
+      "path": "/notify/notifications"
+    },
+    "deliveryEvent": {
+      "method": "POST",
+      "path": "/notify/deliveries/event"
+    },
+    "templates": {
+      "method": "GET",
+      "path": "/notify/templates"
+    },
+    "createTemplate": {
+      "method": "POST",
+      "path": "/notify/templates"
+    },
+    "templateVersion": {
+      "method": "POST",
+      "path": "/notify/templates/version"
+    },
+    "previewTemplate": {
+      "method": "POST",
+      "path": "/notify/templates/preview"
+    },
+    "preferences": {
+      "method": "GET",
+      "path": "/notify/preferences"
+    },
+    "updatePreference": {
+      "method": "POST",
+      "path": "/notify/preferences"
+    },
+    "unsubscribe": {
+      "method": "POST",
+      "path": "/notify/preferences/unsubscribe"
+    },
+    "inbox": {
+      "method": "GET",
+      "path": "/notify/inbox"
+    },
+    "inboxRead": {
+      "method": "POST",
+      "path": "/notify/inbox/read"
+    },
+    "inboxArchive": {
+      "method": "POST",
+      "path": "/notify/inbox/archive"
+    },
+    "inboxBadge": {
+      "method": "GET",
+      "path": "/notify/inbox/badge"
+    },
+    "digests": {
+      "method": "GET",
+      "path": "/notify/digests"
+    },
+    "createDigest": {
+      "method": "POST",
+      "path": "/notify/digests"
+    },
+    "runDigest": {
+      "method": "POST",
+      "path": "/notify/digests/run"
+    },
+    "inbound": {
+      "method": "POST",
+      "path": "/notify/inbound"
+    },
+    "channels": {
+      "method": "GET",
+      "path": "/notify/channels"
+    }
+  },
+  "cqrs": [
+    {
+      "name": "notify.channel.update",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.channels.list",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.delivery.record",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.digest.create",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.digest.list",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.digest.run",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.get",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.health",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.inbound.list",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.inbound.receive",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.inbox",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.inbox.archive",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.inbox.badge",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.inbox.read",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.list",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.preference.list",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.preference.set",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.preference.unsubscribe",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.send",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.template.create",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.template.deprecate",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.template.version",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.templates.list",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.templates.preview",
+      "kind": "query",
+      "version": 1
+    }
+  ],
+  "events": [
+    {
+      "name": "notify.delivered",
+      "version": 1
+    },
+    {
+      "name": "notify.digest.created",
+      "version": 1
+    },
+    {
+      "name": "notify.digest.sent",
+      "version": 1
+    },
+    {
+      "name": "notify.failed",
+      "version": 1
+    },
+    {
+      "name": "notify.inbound.received",
+      "version": 1
+    },
+    {
+      "name": "notify.inbound.rejected",
+      "version": 1
+    },
+    {
+      "name": "notify.inbox.archived",
+      "version": 1
+    },
+    {
+      "name": "notify.inbox.read",
+      "version": 1
+    },
+    {
+      "name": "notify.installation.completed",
+      "version": 1
+    },
+    {
+      "name": "notify.preference.updated",
+      "version": 1
+    },
+    {
+      "name": "notify.queued",
+      "version": 1
+    },
+    {
+      "name": "notify.sent",
+      "version": 1
+    },
+    {
+      "name": "notify.started",
+      "version": 1
+    },
+    {
+      "name": "notify.subscription.changed",
+      "version": 1
+    },
+    {
+      "name": "notify.template.created",
+      "version": 1
+    },
+    {
+      "name": "notify.template.deprecated",
+      "version": 1
+    },
+    {
+      "name": "notify.template.version.activated",
+      "version": 1
+    },
+    {
+      "name": "notify.undeliverable",
+      "version": 1
+    },
+    {
+      "name": "notify.unsubscribed",
+      "version": 1
+    }
+  ],
+  "agents": [
+    {
+      "name": "notify.send",
+      "scopes": [
+        "notify:send"
+      ]
+    },
+    {
+      "name": "notify.templates",
+      "scopes": [
+        "notify:templates:read"
+      ]
+    },
+    {
+      "name": "notify.status",
+      "scopes": [
+        "notify:read"
+      ]
+    },
+    {
+      "name": "notify.preferences",
+      "scopes": [
+        "notify:preferences:write"
+      ]
+    }
+  ],
+  "studio": [
+    "templates",
+    "notifications",
+    "deliveries",
+    "preferences",
+    "inbox",
+    "digests",
+    "inbound",
+    "channels",
+    "health"
+  ]
+}

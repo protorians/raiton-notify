@@ -1,0 +1,63 @@
+# @raiton/notify
+
+Executable multi-channel notifications for Raiton: email, SMS, push, in-app, versioned
+templates, preferences, digests and signed inbound webhooks.
+
+## Install
+
+```bash
+bun add @raiton/notify
+```
+
+## Minimal usage
+
+```ts
+import {MemoryNotifyAdapter, createNotifyKernel} from "@raiton/notify"
+
+const kernel = await createNotifyKernel({}, {adapter: new MemoryNotifyAdapter()})
+await kernel.templates.create({
+  name: "welcome",
+  category: "transactional",
+  channels: ["email", "in-app"],
+  body: "Hello {{name}}",
+})
+const result = await kernel.notifications.send({
+  userId: "user-1",
+  recipient: "ada@example.com",
+  category: "transactional",
+  template: "welcome",
+  data: {name: "Ada"},
+})
+```
+
+## Capabilities
+
+- `email`, `sms`, `push`, `in-app` — channel delivery.
+- `templates` — immutable versions, variables, preview, deprecation.
+- `preferences` — per user/org/channel/category, quiet hours, unsubscribe.
+- `digests` — windows, aggregation and summaries.
+- `inbound` — HMAC-SHA256 webhooks, anti-replay, bounce/unsubscribe routing.
+
+## Surfaces
+
+- REST contracts with scopes in `NOTIFY_HTTP_CONTRACTS`.
+- MCP: `notify.send`, `notify.templates`, `notify.status`, `notify.preferences`,
+  `notify.preferences.unsubscribe`, `notify.inbox`.
+- CLI: `raiton notify init|doctor|capabilities|send|template|preferences|inbox|digest|inbound|generate`.
+- CQRS: one command/query per action.
+- Persistence: `NotifyAdapter`, `MemoryNotifyAdapter`, SQL/adapter generator.
+
+## Rules
+
+- Fail closed on invalid config, missing inbound secret and unsigned webhooks.
+- Never bypass preferences, unsubscribe, quiet hours or tenant isolation.
+- Template versions are immutable.
+- Never log secrets or raw personal data.
+- One handler per action across all surfaces.
+
+## Docs
+
+- `README.md` (English) and `README.fr.md` (French)
+- `docs/errors.md` / `docs/errors.fr.md`
+- `docs/security.md` / `docs/security.fr.md`
+- `docs/migration.md` / `docs/migration.fr.md`

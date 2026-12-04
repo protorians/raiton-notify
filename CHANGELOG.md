@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to `@raiton/notify` are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses SemVer.
+
+## [0.1.0-beta.1] — 2026-12-04
+
+### Added
+
+- Capability foundation: validated configuration, fail-closed adapter and secret checks,
+  kernel runtime, plugin, health report and lifecycle events.
+- Channels and providers for email, SMS, push and in-app with retries, fallback and provider
+  health.
+- Immutable versioned templates with rendering, preview, test, deprecation and sunset.
+- Preference decisions with user/organisation precedence, quiet hours, locale and unsubscribe
+  proof.
+- Multi-channel delivery with delivery records, status transitions and delivery webhooks.
+- In-app inbox with read, archive and badge.
+- Digests with windows, aggregation and idempotent run.
+- Signed inbound webhooks with HMAC-SHA256, timestamp tolerance, anti-replay and routing.
+- CQRS handlers, REST contracts, MCP tools, agent tools, Studio resources, GraphQL metadata
+  and queue job descriptors.
+- Canonical persistence model, SQL generation and ORM adapter generator.
+- CLI commands: `init`, `doctor`, `capabilities`, `send`, `template`, `preferences`, `inbox`,
+  `digest`, `inbound`, `generate`.
+- Bilingual documentation and deterministic tests with a contract snapshot.
