@@ -4,7 +4,7 @@
 
 ## Compatibility
 
-- Raiton: `>=6.20.0-beta.41 <7.0.0`
+- Raiton: `>=6.20.1-beta.42 <7.0.0`
 - Config version: `1`
 - Contract version: `1.0.0`
 
