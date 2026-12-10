@@ -37,6 +37,16 @@ const result = await kernel.notifications.send({
 // result.status : "sent" | "delivered" | "partial" | "failed" | "undeliverable"
 ```
 
+## Artifact Bridge
+
+Le Bolt se consomme via l'**Artifact Bridge** Raiton, chemin d'intégration par défaut. Son `package.json` déclare :
+
+```json
+"raiton": { "artifacts": "./source/artifacts.ts" }
+```
+
+Le bridge découvre et monte `NotifyPlugin`, les handlers CQRS, les événements, les contrats HTTP, `NotifyMcpServer`, les outils d'agents, les ressources Studio et les descripteurs de jobs. Le code applicatif n'appelle pas `app.register(new NotifyPlugin())` et ne câble aucune surface à la main. Le plugin programmatique reste disponible via `@raiton/notify/plugin` pour les intégrations hors bridge.
+
 ## Objectif
 
 `@raiton/notify` est la couche de notification de l'écosystème Raiton. Il porte les canaux,
