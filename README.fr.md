@@ -5,7 +5,7 @@
 > Livraison multicanal : email, SMS, push, in-app, templates versionnés, préférences, digests et webhooks entrants.
 
 **Famille** : Application Services & DX  
-**Framework cible** : Raiton `6.20.1-beta.42`
+**Framework cible** : Raiton `6.22.0-beta.48`
 
 ## Démarrage rapide
 

@@ -3,6 +3,13 @@
 All notable changes to `@raiton/notify` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses SemVer.
 
+## [0.1.0-beta.2] — 2026-12-17
+
+### Changed
+
+- Raised the Raiton target framework range to `^6.22.0-beta.48` across the manifest,
+  configuration and documentation.
+
 ## [0.1.0-beta.1] — 2026-12-04
 
 ### Added
