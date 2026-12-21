@@ -5,6 +5,9 @@
  * source of truth. Every action delegates to the same CQRS handler as REST, MCP
  * and the CLI.
  */
+import type {NotifyConfig} from "../types.ts"
+import {capabilitiesForContract, enabledFor} from "../capabilities.ts"
+
 export interface NotifyStudioResource {
   name: string
   label: string
@@ -74,3 +77,13 @@ export const NOTIFY_STUDIO_RESOURCES: readonly NotifyStudioResource[] = [
     actions: [],
   },
 ]
+
+/** Studio resources filtered by enabled capabilities (FR-012, FR-024). */
+export function notifyStudioResources(config: NotifyConfig): NotifyStudioResource[] {
+  return enabledFor(
+    config,
+    NOTIFY_STUDIO_RESOURCES,
+    resource => resource.contract,
+    contract => capabilitiesForContract(contract),
+  )
+}

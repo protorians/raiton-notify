@@ -17,8 +17,10 @@ import type {
   PreferenceFilter,
   ProviderFilter,
   ProviderRecord,
+  RecipientSuppression,
   Subscription,
   SubscriptionFilter,
+  SuppressionFilter,
   Template,
   TemplateFilter,
   TemplateVersion,
@@ -57,6 +59,7 @@ export class MemoryNotifyAdapter implements NotifyAdapter {
   private readonly preferences = new Map<string, Preference>()
   private readonly digests = new Map<string, Digest>()
   private readonly subscriptions = new Map<string, Subscription>()
+  private readonly suppressions = new Map<string, RecipientSuppression>()
   private readonly inbound = new Map<string, InboundMessage>()
   private readonly audit: NotifyAuditEntry[] = []
 
@@ -218,7 +221,7 @@ export class MemoryNotifyAdapter implements NotifyAdapter {
         && item.channel === input.channel
         && item.category === input.category
         && item.tenantId === input.tenantId
-        && (input.organizationId === undefined || item.organizationId === input.organizationId))
+        && item.organizationId === input.organizationId)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0]
     return preference ? clone(preference) : null
   }
@@ -296,6 +299,46 @@ export class MemoryNotifyAdapter implements NotifyAdapter {
       .map(clone)
   }
 
+  async deleteSubscription(id: string): Promise<void> {
+    this.subscriptions.delete(id)
+  }
+
+  async saveSuppression(suppression: RecipientSuppression): Promise<void> {
+    this.suppressions.set(suppression.id, clone(suppression))
+  }
+
+  async getSuppression(id: string): Promise<RecipientSuppression | null> {
+    const suppression = this.suppressions.get(id)
+    return suppression ? clone(suppression) : null
+  }
+
+  async findSuppression(input: {channel: ChannelType; recipient: string; tenantId?: string}): Promise<RecipientSuppression | null> {
+    const suppression = [...this.suppressions.values()]
+      .filter(item =>
+        item.channel === input.channel
+        && item.recipient === input.recipient
+        && item.tenantId === input.tenantId
+        && item.permanent)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0]
+    return suppression ? clone(suppression) : null
+  }
+
+  async listSuppressions(filter: SuppressionFilter = {}): Promise<RecipientSuppression[]> {
+    return [...this.suppressions.values()]
+      .filter(suppression => {
+        if (!exactTenant(suppression.tenantId, filter.tenantId)) return false
+        if (filter.channel && suppression.channel !== filter.channel) return false
+        if (filter.recipient && suppression.recipient !== filter.recipient) return false
+        return true
+      })
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+      .map(clone)
+  }
+
+  async deleteSuppression(id: string): Promise<void> {
+    this.suppressions.delete(id)
+  }
+
   async saveInbound(message: InboundMessage): Promise<void> {
     this.inbound.set(message.id, clone(message))
   }
@@ -305,8 +348,11 @@ export class MemoryNotifyAdapter implements NotifyAdapter {
     return message ? clone(message) : null
   }
 
-  async findInboundEvent(eventId: string): Promise<InboundMessage | null> {
-    const message = [...this.inbound.values()].find(item => item.id === eventId || item.payload.eventId === eventId)
+  async findInboundEvent(eventId: string, tenantId?: string): Promise<InboundMessage | null> {
+    const message = [...this.inbound.values()].find(item =>
+      (item.id === eventId || item.payload.eventId === eventId)
+      && (tenantId === undefined || item.tenantId === tenantId),
+    )
     return message ? clone(message) : null
   }
 
@@ -320,6 +366,26 @@ export class MemoryNotifyAdapter implements NotifyAdapter {
       })
       .sort((left, right) => left.receivedAt.localeCompare(right.receivedAt))
       .map(clone)
+  }
+
+  async deleteInbound(id: string): Promise<void> {
+    this.inbound.delete(id)
+  }
+
+  async deleteNotification(id: string): Promise<void> {
+    this.notifications.delete(id)
+  }
+
+  async deleteDelivery(id: string): Promise<void> {
+    this.deliveries.delete(id)
+  }
+
+  async deletePreference(id: string): Promise<void> {
+    this.preferences.delete(id)
+  }
+
+  async deleteDigest(id: string): Promise<void> {
+    this.digests.delete(id)
   }
 
   async appendAudit(entry: NotifyAuditEntry): Promise<void> {

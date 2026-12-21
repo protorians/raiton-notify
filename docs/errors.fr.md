@@ -15,7 +15,8 @@ tenant.
 | `NOTIFY_CAPABILITY_DISABLED` | 403 | La capacité est désactivée. | Activez-la dans la configuration. |
 | `NOTIFY_SECRET_MISSING` | 500 | Un secret requis est absent. | Définissez le secret entrant ou référencez-le via `@raiton/vault`. |
 | `NOTIFY_ADAPTER_MISSING` | 500 | Aucun adaptateur de persistance. | Fournissez `MemoryNotifyAdapter` ou un adaptateur généré. |
-| `NOTIFY_ADAPTER_INCOMPLETE` | 500 | L'adaptateur ne supporte pas une capacité active. | Implémentez les opérations manquantes. |
+| `NOTIFY_ADAPTER_INCOMPLETE` | 500 | L'adaptateur ne supporte pas une capacité active ou des opérations nommées. | Implémentez les opérations listées dans `details.missing`. |
+| `NOTIFY_DUPLICATE_PACKAGE` | 500 | Deux copies physiques du module sont chargées. | Dédupliquez `@raiton/notify` dans le graphe de dépendances. |
 | `NOTIFY_TENANT_REQUIRED` | 403 | Un tenant est requis. | Résolvez le tenant côté serveur. |
 | `NOTIFY_TENANT_FORBIDDEN` | 403 | Accès inter-tenant refusé. | Interrogez avec le tenant effectif. |
 | `NOTIFY_CHANNEL_UNKNOWN` | 422 | Canal inconnu. | Utilisez `email`, `sms`, `push` ou `in-app`. |
@@ -39,5 +40,6 @@ tenant.
 | `NOTIFY_INBOUND_UNSIGNED` | 401 | Signature ou timestamp invalide. | Signez `timestamp.raw` en HMAC-SHA256. |
 | `NOTIFY_INBOUND_REPLAY` | 409 | L'identifiant d'événement a déjà été traité. | Traitez comme un doublon et arrêtez. |
 | `NOTIFY_INBOUND_DUPLICATE` | 409 | Le message entrant existe déjà. | Traitez comme un doublon et arrêtez. |
+| `NOTIFY_INBOUND_ATTACHMENT_REJECTED` | 422 | Une pièce jointe entrante a échoué à l'analyse ou au stockage. | Configurez les hooks `scanAttachment`/`storeAttachment` et rejetez les fichiers malveillants. |
 | `NOTIFY_RATE_LIMITED` | 429 | Limite de débit fournisseur atteinte. | Réessayez plus tard ou activez le fallback. |
 | `NOTIFY_BUDGET_EXCEEDED` | 429 | Quota ou budget dépassé. | Inspectez la dimension signalée. |

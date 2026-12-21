@@ -120,6 +120,7 @@ import type {
   NotifyAuditEntry,
   Preference,
   ProviderRecord,
+  RecipientSuppression,
   Subscription,
   Template,
   TemplateVersion,
@@ -135,6 +136,7 @@ export interface NotifyDatabase {
   preferences: unknown
   digests: unknown
   subscriptions: unknown
+  suppressions: unknown
   inbound: unknown
   audit: unknown
 }
@@ -177,10 +179,21 @@ export function createNotifyAdapter(db: NotifyDatabase): NotifyAdapter {
     async getSubscription(_id: string) { return missing("getSubscription") },
     async findSubscription(_input: any) { return missing("findSubscription") },
     async listSubscriptions() { return missing("listSubscriptions") },
+    async deleteSubscription(_id: string) { return missing("deleteSubscription") },
+    async saveSuppression(_suppression: RecipientSuppression) { return missing("saveSuppression") },
+    async getSuppression(_id: string) { return missing("getSuppression") },
+    async findSuppression(_input: any) { return missing("findSuppression") },
+    async listSuppressions() { return missing("listSuppressions") },
+    async deleteSuppression(_id: string) { return missing("deleteSuppression") },
     async saveInbound(_message: InboundMessage) { return missing("saveInbound") },
     async getInbound(_id: string) { return missing("getInbound") },
-    async findInboundEvent(_eventId: string) { return missing("findInboundEvent") },
+    async findInboundEvent(_eventId: string, _tenantId?: string) { return missing("findInboundEvent") },
     async listInbound() { return missing("listInbound") },
+    async deleteInbound(_id: string) { return missing("deleteInbound") },
+    async deleteNotification(_id: string) { return missing("deleteNotification") },
+    async deleteDelivery(_id: string) { return missing("deleteDelivery") },
+    async deletePreference(_id: string) { return missing("deletePreference") },
+    async deleteDigest(_id: string) { return missing("deleteDigest") },
     async appendAudit(_entry: NotifyAuditEntry) { return missing("appendAudit") },
     async listAudit() { return missing("listAudit") },
   }

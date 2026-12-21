@@ -89,13 +89,11 @@ describe("notification delivery", () => {
 
   it("filters out disabled capability channels", async () => {
     const {kernel} = await makeKernel({capabilities: ["foundation", "email", "in-app"]})
-    await seedTemplate(kernel)
     const result = await kernel.notifications.send({
       userId: "user-1",
       recipient: "ada@example.com",
       category: "transactional",
-      template: "welcome",
-      data: {name: "Ada"},
+      data: {body: "Bonjour Ada"},
       channels: ["email", "sms"],
     })
     expect(result.notification.channels).toEqual(["email"])
@@ -125,7 +123,7 @@ describe("notification delivery", () => {
 
   it("isolates tenants", async () => {
     const {kernel} = await makeKernel({mode: "multi"})
-    await seedTemplate(kernel)
+    await seedTemplate(kernel, "alpha")
     const result = await kernel.notifications.send({
       userId: "user-1",
       recipient: "ada@example.com",

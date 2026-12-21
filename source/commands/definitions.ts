@@ -183,6 +183,17 @@ export default class NotifyCommand extends NotifyDomainCommand {
         .action((cmd: Command) => this.done(this.service.inbound(this.options(cmd)), this.options(cmd)))
     })
 
+    this.define(notify, "privacy", "Exporte, efface ou purge les données selon la rétention", command => {
+      command
+        .option("--action <action>", "export, erase, retention", "export")
+        .option("--user <id>", "Utilisateur concerné")
+        .option("--tenant <id>", "Tenant")
+        .option("--at <iso>", "Date de référence pour la rétention")
+        .option("--yes", "Confirme une opération destructive")
+        .option("--json", "Sortie JSON")
+        .action((cmd: Command) => this.done(this.service.privacy(this.options(cmd)), this.options(cmd)))
+    })
+
     this.define(notify, "generate", "Génère le schéma SQL et le squelette d'adaptateur", command => {
       command
         .option("--orm <orm>", "prisma, drizzle, typeorm, kysely, sequelize, generic", "generic")

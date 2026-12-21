@@ -14,7 +14,8 @@ anchor. Codes never reveal whether a record or tenant exists.
 | `NOTIFY_CAPABILITY_DISABLED` | 403 | Capability is disabled. | Enable it in configuration. |
 | `NOTIFY_SECRET_MISSING` | 500 | A required secret is absent. | Set the inbound secret or reference it through `@raiton/vault`. |
 | `NOTIFY_ADAPTER_MISSING` | 500 | No persistence adapter. | Provide `MemoryNotifyAdapter` or a generated adapter. |
-| `NOTIFY_ADAPTER_INCOMPLETE` | 500 | Adapter misses an enabled capability. | Implement the missing adapter operations. |
+| `NOTIFY_ADAPTER_INCOMPLETE` | 500 | Adapter misses enabled capabilities or named operations. | Implement the operations listed in `details.missing`. |
+| `NOTIFY_DUPLICATE_PACKAGE` | 500 | Two physical copies of the module are loaded. | Deduplicate `@raiton/notify` in the dependency graph. |
 | `NOTIFY_TENANT_REQUIRED` | 403 | Tenant is required. | Resolve the tenant server-side. |
 | `NOTIFY_TENANT_FORBIDDEN` | 403 | Cross-tenant access refused. | Query with the effective tenant. |
 | `NOTIFY_CHANNEL_UNKNOWN` | 422 | Unknown channel. | Use `email`, `sms`, `push` or `in-app`. |
@@ -38,5 +39,6 @@ anchor. Codes never reveal whether a record or tenant exists.
 | `NOTIFY_INBOUND_UNSIGNED` | 401 | Signature or timestamp is invalid. | Sign `timestamp.raw` with HMAC-SHA256. |
 | `NOTIFY_INBOUND_REPLAY` | 409 | Event id was already processed. | Treat as duplicate and stop. |
 | `NOTIFY_INBOUND_DUPLICATE` | 409 | Inbound message already exists. | Treat as duplicate and stop. |
+| `NOTIFY_INBOUND_ATTACHMENT_REJECTED` | 422 | Inbound attachment failed scanning or storage. | Configure `scanAttachment`/`storeAttachment` hooks and reject malicious files. |
 | `NOTIFY_RATE_LIMITED` | 429 | Provider rate limit reached. | Retry later or activate fallback. |
 | `NOTIFY_BUDGET_EXCEEDED` | 429 | Quota or budget exceeded. | Inspect the reported dimension. |

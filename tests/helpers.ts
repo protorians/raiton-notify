@@ -34,7 +34,14 @@ export interface KernelHarness {
 
 export async function makeKernel(
   input: NotifyConfigInput = {},
-  options: {adapter?: NotifyAdapter; clock?: TestClock; inboundSecret?: string} = {},
+  options: {
+    adapter?: NotifyAdapter
+    clock?: TestClock
+    inboundSecret?: string
+    sleep?: (ms: number) => Promise<void>
+    contractVersion?: string
+    migrations?: {applied?: number; pending?: string[]}
+  } = {},
 ): Promise<KernelHarness> {
   const adapter = options.adapter instanceof MemoryNotifyAdapter ? options.adapter : new MemoryNotifyAdapter()
   const clock = options.clock ?? new TestClock()
@@ -42,18 +49,22 @@ export async function makeKernel(
     adapter: options.adapter ?? adapter,
     now: clock.now,
     inboundSecret: options.inboundSecret ?? "test-inbound-secret",
+    sleep: options.sleep,
+    contractVersion: options.contractVersion,
+    migrations: options.migrations,
   })
   NotifyRuntime.use(kernel)
   return {kernel, adapter, clock}
 }
 
-export async function seedTemplate(kernel: NotifyKernel): Promise<void> {
+export async function seedTemplate(kernel: NotifyKernel, tenantId?: string): Promise<void> {
   await kernel.templates.create({
     name: "welcome",
     category: "transactional",
     channels: ["email", "in-app"],
     subject: "Bienvenue {{name}}",
     body: "Bonjour {{name}}, votre compte est prêt.",
+    ...(tenantId ? {tenantId} : {}),
   })
 }
 

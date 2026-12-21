@@ -1,6 +1,7 @@
 import {McpArg, McpServer, McpTool} from "raiton/framework"
 import type {ChannelType, NotificationPriority, NotificationStatus} from "../types.ts"
 import {NotifyRuntime} from "../kernel.ts"
+import {capabilitiesForMcp, requirementSatisfied} from "../capabilities.ts"
 
 function kernel() {
   return NotifyRuntime.require()
@@ -147,3 +148,17 @@ export class NotifyMcpServer {
 }
 
 export type {NotificationPriority}
+
+export const NOTIFY_MCP_TOOL_NAMES = [
+  "notify.send",
+  "notify.templates",
+  "notify.status",
+  "notify.preferences",
+  "notify.preferences.unsubscribe",
+  "notify.inbox",
+] as const
+
+/** MCP tool names exposed for a given configuration. */
+export function notifyMcpTools(config: import("../types.ts").NotifyConfig): string[] {
+  return NOTIFY_MCP_TOOL_NAMES.filter(name => requirementSatisfied(config, capabilitiesForMcp(name)))
+}

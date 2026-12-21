@@ -17,7 +17,10 @@ bunx raiton notify init --channels email,in-app
 ```ts
 import {MemoryNotifyAdapter, createNotifyKernel} from "@raiton/notify"
 
-const kernel = await createNotifyKernel({}, {adapter: new MemoryNotifyAdapter()})
+const kernel = await createNotifyKernel(
+  {capabilities: ["email", "in-app", "templates"]},
+  {adapter: new MemoryNotifyAdapter()},
+)
 
 await kernel.templates.create({
   name: "welcome",
@@ -112,11 +115,12 @@ import {
 
 ## Contracts and surfaces
 
-- **REST** — schema-first contracts with method, path and scopes.
-- **GraphQL** — optional field metadata delegating to the same handlers.
+- **REST** — schema-first contracts with method, path and scopes, plus `NotifyController`
+  guarded by Raiton authentication and scopes.
+- **GraphQL** — optional resolvers and field metadata delegating to the same handlers and guards.
 - **MCP** — `notify.send`, `notify.templates`, `notify.status`, `notify.preferences`,
   `notify.preferences.unsubscribe`, `notify.inbox`.
-- **CLI** — `raiton notify init|doctor|capabilities|send|template|preferences|inbox|digest|inbound|generate`.
+- **CLI** — `raiton notify init|doctor|capabilities|send|template|preferences|inbox|digest|inbound|privacy|generate`.
 - **CQRS** — one command/query per action, reused by every surface.
 - **Persistence** — ORM-agnostic `NotifyAdapter`, memory adapter and SQL/adapter generator.
 - **Events** — typed lifecycle events with UTC timestamp, actor and tenant envelope.
@@ -127,9 +131,12 @@ import {
 
 - `defaultLocale: "fr"`, `defaultChannels: ["email", "in-app"]`
 - `templates.strict: true`
-- `retry.attempts: 3`
+- `retry.attempts: 3`, `retry.backoffMs: 1000`, `retry.timeoutMs: 30000`
 - `inbound.requireSignature: true` and `inbound.secretEnv: "INBOUND_WEBHOOK_SECRET"`
 - `quietHours: 22:00–08:00 UTC`, critical priority excepted
+- `retention`: `notificationsDays: 365`, `deliveriesDays: 180`, `inboundDays: 180`
+- `privacy.classifiedFields: ["Notification.recipient"]`
+- `observability.enabled: false` (zero hook cost when disabled)
 
 A missing inbound secret fails closed when the `inbound` capability is enabled.
 
@@ -146,18 +153,26 @@ documentation link. See [docs/errors.md](./docs/errors.md). Examples:
 
 ## Implementation delivered
 
-- Validated configuration, fail-closed adapter and secret checks, kernel and plugin.
-- Channel and provider registry with retries, fallback and provider health.
+- Validated configuration, fail-closed adapter operation checks, duplicate package detection,
+  idempotent hot-reload mounts, secret checks, kernel and plugin.
+- Capability gating shared by REST, GraphQL, MCP, CQRS, CLI, Studio and jobs.
+- Multi-tenant fail-closed enforcement with server-resolved tenants.
+- Channel and provider registry with retries, backoff, timeout, quotas, fallback and health.
 - Immutable template versions, rendering, preview, deprecation and sunset.
 - Preference decisions with user/organisation precedence, quiet hours, locale and
   unsubscribe proof.
-- Multi-channel delivery, delivery records, status transitions and delivery webhooks.
-- In-app inbox with read, archive and badge.
-- Digests with windows, aggregation and idempotent run.
-- Signed inbound webhooks with HMAC, timestamp tolerance, anti-replay and routing.
-- CQRS, REST, MCP, agent tools, Studio resources, GraphQL metadata and job descriptors.
+- Multi-channel delivery, frozen preferences, locale negotiation, delivery records, status
+  transitions, bounce/complaint events and recipient suppression.
+- In-app inbox with read, archive, badge and optional realtime hook.
+- Digests with windows, organization time zone trace, deduplication and unsubscribe cancellation.
+- Signed inbound webhooks with HMAC, timestamp tolerance, per-tenant anti-replay, attachment
+  scanning hooks and routing.
+- Privacy governance: DSR export/erase, retention runs with proof, vault protect/unprotect hooks
+  with blind indexes and opt-in observability metrics.
+- CQRS, guarded REST controller, GraphQL resolvers, MCP, agent tools, Studio resources and job
+  descriptors.
 - Canonical persistence model, SQL generation and ORM adapter skeleton.
-- CLI with human and JSON output and stable exit codes.
+- CLI with human and JSON output, stable exit codes and confirmation on destructive commands.
 - Deterministic tests and a versioned contract snapshot.
 
 ## Tests

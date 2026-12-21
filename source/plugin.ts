@@ -11,6 +11,9 @@ import {NotifyKernel, NotifyRuntime} from "./kernel.ts"
 import {CONTRACT_VERSION, loadProjectConfig, resolveNotifyConfig} from "./config.ts"
 import {NOTIFY_EVENTS} from "./events.ts"
 import {NOTIFY_ERRORS, NotifyError} from "./errors.ts"
+import {capabilitiesForPath, missingCapabilities, requirementSatisfied} from "./capabilities.ts"
+import {assertSinglePackage, getMount, mountOnce} from "./instance.ts"
+import {createHash} from "node:crypto"
 
 let providedAdapter: NotifyAdapter | (() => NotifyAdapter) | null = null
 let lastKernel: NotifyKernel | null = null
@@ -77,38 +80,90 @@ async function generatedAdapter(
   return undefined
 }
 
+function pathOf(context: any): string {
+  const raw = context?.req?.url ?? context?.request?.url ?? context?.url ?? context?.path ?? ""
+  try {
+    return new URL(String(raw), "http://raiton.local").pathname
+  } catch {
+    return String(raw).split("?")[0] ?? ""
+  }
+}
+
+function configKey(config: ReturnType<typeof resolveNotifyConfig>, adapter: NotifyAdapter): string {
+  return createHash("sha256").update(JSON.stringify({config, adapter: adapter.name})).digest("hex").slice(0, 16)
+}
+
 /** Idempotent module plugin: configures the kernel and publishes lifecycle events. */
 @Plugin({name: "raiton-notify"})
 export class NotifyPlugin {
   async setup(scope: PluginScope): Promise<void> {
+    assertSinglePackage()
     const project = RaitonConfig.toObject() as Record<string, any>
     const input = await moduleConfig(project)
     const config = resolveNotifyConfig(input)
     const configuredAdapter = await generatedAdapter(config, project)
-    const kernel = new NotifyKernel(config, {adapter: configuredAdapter ?? getNotifyAdapter()})
+    const adapter = configuredAdapter ?? getNotifyAdapter()
+    const key = configKey(config, adapter)
+    const mountedKernel = getMount<NotifyKernel>(`raiton-notify:kernel:${key}`)
+    if (mountedKernel && mountedKernel.adapter === adapter) {
+      lastKernel = mountedKernel
+      NotifyRuntime.use(mountedKernel)
+      return
+    }
+    const mounted = mountOnce(`raiton-notify:kernel:${key}`, () => new NotifyKernel(config, {
+      adapter,
+      migrations: project.notify?.migrations,
+    }))
+    const kernel = mounted.value
     await kernel.initialize()
     lastKernel = kernel
     NotifyRuntime.use(kernel)
+    if (!mounted.created) return
 
-    scope.addHook("onStart", async () => {
-      await kernel.emit("NotifyStarted", {
-        capabilities: config.capabilities,
-        adapter: kernel.adapter.name,
-        channels: Object.entries(config.channels).filter(([, value]) => value.enabled).map(([key]) => key),
-        contractVersion: CONTRACT_VERSION,
-      }, {})
+    const hooks = mountOnce(`raiton-notify:hooks:${key}`, () => {
+      scope.addHook("onStart", async () => {
+        await kernel.emit("NotifyStarted", {
+          capabilities: config.capabilities,
+          adapter: kernel.adapter.name,
+          channels: Object.entries(config.channels).filter(([, value]) => value.enabled).map(([key]) => key),
+          contractVersion: CONTRACT_VERSION,
+        }, {})
+      })
+      return true
     })
+    void hooks
 
     if (typeof (scope as any).use === "function") {
-      ;(scope as any).use(async ({context, next}: any) => {
+      const middleware = mountOnce(`raiton-notify:middleware:${key}`, () => async ({context, next}: any) => {
         context.state.notifyModule = {
           name: "@raiton/notify",
           capabilities: config.capabilities,
           adapter: kernel.adapter.name,
           channels: kernel.config.defaultChannels,
         }
+        const pathname = pathOf(context)
+        if (pathname.startsWith("/notify")) {
+          const requirement = capabilitiesForPath(pathname)
+          if (!requirementSatisfied(config, requirement)) {
+            const missing = missingCapabilities(config, requirement)
+            const error = NOTIFY_ERRORS.CAPABILITY_DISABLED
+            context.reply.status(error.status)
+            return context.reply.send({
+              error: true,
+              code: error.code,
+              status: error.status,
+              statusCode: error.status,
+              message: error.message,
+              retryable: false,
+              remediation: "Activez la capacité dans la configuration ou retirez l'appel.",
+              docsUrl: error.docsUrl,
+              details: {capabilities: missing, surface: "rest"},
+            })
+          }
+        }
         return next()
       })
+      ;(scope as any).use(middleware.value)
     }
   }
 }

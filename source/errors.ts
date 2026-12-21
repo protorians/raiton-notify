@@ -27,6 +27,7 @@ export const NOTIFY_ERRORS = {
   SECRET_MISSING: define("NOTIFY_SECRET_MISSING", 500, "Un secret requis est absent de l'environnement."),
   ADAPTER_MISSING: define("NOTIFY_ADAPTER_MISSING", 500, "Aucun adaptateur de persistance n'est configuré."),
   ADAPTER_INCOMPLETE: define("NOTIFY_ADAPTER_INCOMPLETE", 500, "L'adaptateur de persistance est incomplet."),
+  DUPLICATE_PACKAGE: define("NOTIFY_DUPLICATE_PACKAGE", 500, "Plusieurs copies physiques du module ont été chargées dans le processus."),
   TENANT_REQUIRED: define("NOTIFY_TENANT_REQUIRED", 403, "Un tenant est requis."),
   TENANT_FORBIDDEN: define("NOTIFY_TENANT_FORBIDDEN", 403, "Accès refusé."),
   PERMISSION_DENIED: define("NOTIFY_PERMISSION_DENIED", 403, "Permission refusée."),
@@ -51,6 +52,7 @@ export const NOTIFY_ERRORS = {
   INBOUND_UNSIGNED: define("NOTIFY_INBOUND_UNSIGNED", 401, "La signature du webhook entrant est absente ou invalide."),
   INBOUND_REPLAY: define("NOTIFY_INBOUND_REPLAY", 409, "Ce webhook entrant a déjà été traité."),
   INBOUND_DUPLICATE: define("NOTIFY_INBOUND_DUPLICATE", 409, "Ce message entrant existe déjà."),
+  INBOUND_ATTACHMENT_REJECTED: define("NOTIFY_INBOUND_ATTACHMENT_REJECTED", 422, "Une pièce jointe entrante a été rejetée par l'analyse de sécurité."),
   RATE_LIMITED: define("NOTIFY_RATE_LIMITED", 429, "La limite de débit du fournisseur est atteinte."),
   BUDGET_EXCEEDED: define("NOTIFY_BUDGET_EXCEEDED", 429, "Le quota ou le budget est dépassé."),
 } as const

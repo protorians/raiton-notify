@@ -1,6 +1,7 @@
 import {defineTool} from "raiton/framework"
-import type {ChannelType, NotificationStatus} from "../types.ts"
+import type {ChannelType, NotificationStatus, NotifyConfig} from "../types.ts"
 import {NotifyRuntime} from "../kernel.ts"
+import {capabilitiesForMcp, enabledFor} from "../capabilities.ts"
 
 function kernel() {
   return NotifyRuntime.require()
@@ -138,3 +139,13 @@ export const NOTIFY_AGENT_TOOLS = [
   notifyStatusTool,
   notifyPreferencesTool,
 ] as const
+
+/** Agent tools exposed by the enabled capabilities of a configuration. */
+export function notifyAgentTools(config: NotifyConfig) {
+  return enabledFor(
+    config,
+    NOTIFY_AGENT_TOOLS,
+    tool => tool.name,
+    name => capabilitiesForMcp(name),
+  )
+}

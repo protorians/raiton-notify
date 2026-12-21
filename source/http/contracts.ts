@@ -1,4 +1,5 @@
 import {t} from "raiton/contracts"
+import {capabilitiesForPath, requirementSatisfied} from "../capabilities.ts"
 
 const actor = {
   actorId: t.optional(t.string()),
@@ -71,6 +72,59 @@ export const InboundBody = t.object({
   eventId: t.optional(t.string()),
   ...tenant,
 })
+
+export const UnsubscribeBody = t.object({
+  userId: t.string().min(1),
+  category: t.string().min(1),
+  channels: t.optional(t.array(t.string())),
+  ...tenant,
+  ...actor,
+})
+
+export const ChannelUpdateBody = t.object({
+  type: t.string().min(1),
+  enabled: t.optional(t.boolean()),
+  provider: t.optional(t.string()),
+  fallback: t.optional(t.array(t.string())),
+  limits: t.optional(t.any()),
+  ...tenant,
+  ...actor,
+})
+
+export const PrivacySubjectBody = t.object({
+  userId: t.string().min(1),
+  ...tenant,
+  ...actor,
+})
+
+export const RetentionBody = t.object({
+  at: t.optional(t.string()),
+  ...tenant,
+  ...actor,
+})
+
+export const PreviewTemplateBody = t.object({
+  template: t.string().min(1),
+  locale: t.optional(t.string()),
+  variables: t.optional(t.any()),
+  ...tenant,
+  ...actor,
+})
+
+export const InboxActionBody = t.object({
+  notificationId: t.string().min(1),
+  userId: t.string().min(1),
+  ...tenant,
+  ...actor,
+})
+
+export const DigestRunBody = t.object({
+  digestId: t.string().min(1),
+  ...tenant,
+  ...actor,
+})
+
+export const View = t.any()
 
 export const DeliveryEventBody = t.object({
   deliveryId: t.optional(t.string()),
@@ -167,17 +221,30 @@ export const NOTIFY_HTTP_CONTRACTS = {
   templates: {method: "GET", path: "/notify/templates", scopes: ["notify:templates:read"], output: t.array(TemplateOutput)},
   createTemplate: {method: "POST", path: "/notify/templates", scopes: ["notify:templates:write"], body: TemplateBody, output: t.any()},
   templateVersion: {method: "POST", path: "/notify/templates/version", scopes: ["notify:templates:write"], body: TemplateVersionBody, output: t.any()},
-  previewTemplate: {method: "POST", path: "/notify/templates/preview", scopes: ["notify:templates:read"], body: t.any(), output: t.any()},
+  previewTemplate: {method: "POST", path: "/notify/templates/preview", scopes: ["notify:templates:read"], body: PreviewTemplateBody, output: t.any()},
   preferences: {method: "GET", path: "/notify/preferences", scopes: ["notify:preferences:read"], output: t.array(PreferenceOutput)},
   updatePreference: {method: "POST", path: "/notify/preferences", scopes: ["notify:preferences:write"], body: PreferenceBody, output: PreferenceOutput},
-  unsubscribe: {method: "POST", path: "/notify/preferences/unsubscribe", scopes: ["notify:preferences:write"], body: PreferenceBody, output: t.any()},
+  unsubscribe: {method: "POST", path: "/notify/preferences/unsubscribe", scopes: ["notify:preferences:write"], body: UnsubscribeBody, output: t.any()},
   inbox: {method: "GET", path: "/notify/inbox", scopes: ["notify:inbox:read"], output: t.any()},
-  inboxRead: {method: "POST", path: "/notify/inbox/read", scopes: ["notify:inbox:write"]},
-  inboxArchive: {method: "POST", path: "/notify/inbox/archive", scopes: ["notify:inbox:write"]},
+  inboxRead: {method: "POST", path: "/notify/inbox/read", scopes: ["notify:inbox:write"], body: InboxActionBody},
+  inboxArchive: {method: "POST", path: "/notify/inbox/archive", scopes: ["notify:inbox:write"], body: InboxActionBody},
   inboxBadge: {method: "GET", path: "/notify/inbox/badge", scopes: ["notify:inbox:read"]},
   digests: {method: "GET", path: "/notify/digests", scopes: ["notify:digest:read"]},
   createDigest: {method: "POST", path: "/notify/digests", scopes: ["notify:digest:write"]},
-  runDigest: {method: "POST", path: "/notify/digests/run", scopes: ["notify:digest:write"]},
+  runDigest: {method: "POST", path: "/notify/digests/run", scopes: ["notify:digest:write"], body: DigestRunBody},
   inbound: {method: "POST", path: "/notify/inbound", scopes: ["notify:inbound:write"], body: InboundBody, output: t.any()},
   channels: {method: "GET", path: "/notify/channels", scopes: ["notify:read"]},
+  updateChannel: {method: "POST", path: "/notify/channels/update", scopes: ["notify:admin"], body: ChannelUpdateBody, output: t.any()},
+  privacyExport: {method: "POST", path: "/notify/privacy/export", scopes: ["notify:privacy:read"], body: PrivacySubjectBody, output: t.any()},
+  privacyErase: {method: "POST", path: "/notify/privacy/erase", scopes: ["notify:privacy:erase"], body: PrivacySubjectBody, output: t.any()},
+  retentionRun: {method: "POST", path: "/notify/privacy/retention", scopes: ["notify:admin"], body: RetentionBody, output: t.any()},
 } as const satisfies Record<string, NotifyHttpContract>
+
+/** REST contracts reachable for a given configuration (disabled capabilities mount nothing). */
+export function notifyHttpContracts(config: import("../types.ts").NotifyConfig) {
+  const out: Record<string, NotifyHttpContract> = {}
+  for (const [key, contract] of Object.entries(NOTIFY_HTTP_CONTRACTS)) {
+    if (requirementSatisfied(config, capabilitiesForPath(contract.path))) out[key] = contract
+  }
+  return out
+}

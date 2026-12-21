@@ -1,6 +1,6 @@
 {
   "name": "@raiton/notify",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "description": "Executable multi-channel notifications for the Raiton framework: email, SMS, push, in-app, templates, preferences, digests and inbound webhooks.",
   "repository": {
     "type": "git",

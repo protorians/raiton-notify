@@ -15,8 +15,8 @@ plage du framework n'est pas satisfaite.
 
 1. Lire `CHANGELOG.md` et identifier les ruptures.
 2. Exécuter `raiton notify doctor` sur une copie du projet.
-3. Régénérer le plan de persistance avec `raiton notify generate` si le modèle canonique a
-   changé.
+3. Régénérer le plan de persistance avec `raiton notify generate` si le modèle canonique ou le
+   contrat d'adaptateur a changé (y compris suppression et opérations de suppression de données).
 4. Conserver les versions de templates existantes ; créer une nouvelle version plutôt que
    modifier une version publiée.
 5. Exécuter `bun run typecheck` et `bun test tests`.

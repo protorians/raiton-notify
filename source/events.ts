@@ -120,6 +120,43 @@ export const NotifyFailed = defineEvent({
   }),
 })
 
+export const NotifyBounced = defineEvent({
+  name: "notify.bounced",
+  version: 1,
+  payload: t.object({
+    ...envelope,
+    notificationId: t.string(),
+    deliveryId: t.string(),
+    channel: t.string(),
+    status: t.string(),
+    error: t.optional(t.string()),
+  }),
+})
+
+export const NotifyComplained = defineEvent({
+  name: "notify.complained",
+  version: 1,
+  payload: t.object({
+    ...envelope,
+    notificationId: t.string(),
+    deliveryId: t.string(),
+    channel: t.string(),
+    status: t.string(),
+    error: t.optional(t.string()),
+  }),
+})
+
+export const NotifyRecipientSuppressed = defineEvent({
+  name: "notify.recipient.suppressed",
+  version: 1,
+  payload: t.object({
+    ...envelope,
+    suppressionId: t.string(),
+    channel: t.string(),
+    reason: t.string(),
+  }),
+})
+
 export const NotifyUndeliverable = defineEvent({
   name: "notify.undeliverable",
   version: 1,
@@ -247,6 +284,9 @@ export const NOTIFY_EVENTS = {
   NotifySent,
   NotifyDelivered,
   NotifyFailed,
+  NotifyBounced,
+  NotifyComplained,
+  NotifyRecipientSuppressed,
   NotifyUndeliverable,
   NotifyPreferenceUpdated,
   NotifyUnsubscribed,

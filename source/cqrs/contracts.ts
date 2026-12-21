@@ -271,3 +271,30 @@ export const NotifyHealthQuery = defineQuery({
   version: 1,
   payload: t.object({}),
 })
+
+export const ExportUserDataQuery = defineQuery({
+  name: "notify.privacy.export",
+  version: 1,
+  payload: t.object({
+    userId: t.string().min(1),
+    ...ctx,
+  }),
+})
+
+export const EraseUserDataCommand = defineCommand({
+  name: "notify.privacy.erase",
+  version: 1,
+  payload: t.object({
+    userId: t.string().min(1),
+    ...ctx,
+  }),
+})
+
+export const RunRetentionCommand = defineCommand({
+  name: "notify.retention.run",
+  version: 1,
+  payload: t.object({
+    at: t.optional(t.string()),
+    ...ctx,
+  }),
+})

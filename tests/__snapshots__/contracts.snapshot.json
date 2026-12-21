@@ -83,6 +83,22 @@
     "channels": {
       "method": "GET",
       "path": "/notify/channels"
+    },
+    "updateChannel": {
+      "method": "POST",
+      "path": "/notify/channels/update"
+    },
+    "privacyExport": {
+      "method": "POST",
+      "path": "/notify/privacy/export"
+    },
+    "privacyErase": {
+      "method": "POST",
+      "path": "/notify/privacy/erase"
+    },
+    "retentionRun": {
+      "method": "POST",
+      "path": "/notify/privacy/retention"
     }
   },
   "cqrs": [
@@ -177,6 +193,21 @@
       "version": 1
     },
     {
+      "name": "notify.privacy.erase",
+      "kind": "command",
+      "version": 1
+    },
+    {
+      "name": "notify.privacy.export",
+      "kind": "query",
+      "version": 1
+    },
+    {
+      "name": "notify.retention.run",
+      "kind": "command",
+      "version": 1
+    },
+    {
       "name": "notify.send",
       "kind": "command",
       "version": 1
@@ -208,6 +239,14 @@
     }
   ],
   "events": [
+    {
+      "name": "notify.bounced",
+      "version": 1
+    },
+    {
+      "name": "notify.complained",
+      "version": 1
+    },
     {
       "name": "notify.delivered",
       "version": 1
@@ -250,6 +289,10 @@
     },
     {
       "name": "notify.queued",
+      "version": 1
+    },
+    {
+      "name": "notify.recipient.suppressed",
       "version": 1
     },
     {

@@ -32,7 +32,7 @@ describe("notify public surface", () => {
     expect(notify.TemplateBound).toBeDefined()
     expect(notify.InboxScoped).toBeDefined()
     expect(notify.NOTIFY_ERRORS.INBOUND_REPLAY.code).toBe("NOTIFY_INBOUND_REPLAY")
-    expect(notify.CANONICAL_ENTITIES.length).toBe(11)
+    expect(notify.CANONICAL_ENTITIES.length).toBe(12)
     expect(Object.values(notify.NOTIFY_HTTP_CONTRACTS).every(contract => contract.scopes.length > 0)).toBe(true)
     expect(notify.NOTIFY_AGENT_TOOLS.map(tool => tool.name)).toEqual([
       "notify.send",

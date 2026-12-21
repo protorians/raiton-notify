@@ -129,4 +129,60 @@ describe("notify CLI", () => {
     const listed = await service.inbound({action: "list", source: "provider"})
     expect((listed.data as any[]).length).toBe(1)
   })
+
+  it("requires confirmation for destructive commands and exposes privacy operations", async () => {
+    process.env.INBOUND_WEBHOOK_SECRET = "test-secret"
+    const directory = workdir()
+    const service = new NotifyCliService(directory)
+    await service.init({})
+
+    const forced = await service.init({force: true})
+    expect(forced.code).toBe(2)
+    expect(forced.message).toContain("NOTIFY_CONFIG_INVALID")
+    const confirmed = await service.init({force: true, yes: true})
+    expect(confirmed.code).toBe(0)
+
+    await service.template({
+      action: "create",
+      name: "welcome",
+      category: "transactional",
+      channels: "email",
+      body: "Bonjour {{name}}",
+    })
+    await service.send({
+      user: "user-1",
+      to: "ada@example.com",
+      category: "transactional",
+      template: "welcome",
+      data: JSON.stringify({name: "Ada"}),
+      channels: "email",
+    })
+    const exported = await service.privacy({action: "export", user: "user-1"})
+    expect(exported.code).toBe(0)
+    expect((exported.data as any).notifications.length).toBe(1)
+
+    const refused = await service.privacy({action: "erase", user: "user-1"})
+    expect(refused.code).toBe(1)
+    expect(refused.message).toContain("NOTIFY_PERMISSION_DENIED")
+
+    const erased = await service.privacy({action: "erase", user: "user-1", yes: true})
+    expect(erased.code).toBe(0)
+    expect((erased.data as any).counts.notifications).toBe(1)
+    const after = await service.privacy({action: "export", user: "user-1"})
+    expect((after.data as any).notifications.length).toBe(0)
+  })
+
+  it("reports pending persistence migrations in doctor without applying them", async () => {
+    process.env.INBOUND_WEBHOOK_SECRET = "test-secret"
+    const directory = workdir()
+    const service = new NotifyCliService(directory)
+    await service.init({orm: "generic"})
+    fs.rmSync(path.join(directory, "source/database/schema.sql"))
+    service.reset()
+    const doctor = await service.doctor({json: true})
+    expect(doctor.code).toBe(2)
+    expect((doctor.data as any).status).toBe("unhealthy")
+    expect((doctor.data as any).migrations.pending.some((item: string) => item.includes("schema.sql"))).toBe(true)
+    expect(fs.existsSync(path.join(directory, "source/database/schema.sql"))).toBe(false)
+  })
 })

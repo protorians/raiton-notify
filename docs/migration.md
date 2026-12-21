@@ -15,8 +15,8 @@ framework range is not satisfied.
 
 1. Read `CHANGELOG.md` and identify breaking changes.
 2. Run `raiton notify doctor` on a copy of the project.
-3. Regenerate the persistence plan with `raiton notify generate` when the canonical model
-   changed.
+3. Regenerate the persistence plan with `raiton notify generate` when the canonical model or
+   adapter contract changed (including suppression and deletion operations).
 4. Keep existing template versions; create a new version instead of editing a published one.
 5. Re-run `bun run typecheck` and `bun test tests`.
 

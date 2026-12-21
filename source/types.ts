@@ -289,8 +289,11 @@ export interface TemplateVersion {
 export interface Notification {
   id: string
   tenantId?: string
+  organizationId?: string
   userId: string
   recipient: string
+  recipientBlindIndex?: string
+  blindIndexes?: Record<string, string>
   category: string
   priority: NotificationPriority
   channels: ChannelType[]
@@ -317,6 +320,7 @@ export interface Delivery {
   attempt: number
   error?: string
   externalId?: string
+  cost?: number
   createdAt: string
   updatedAt: string
 }
@@ -338,10 +342,13 @@ export interface Preference {
 export interface Digest {
   id: string
   tenantId?: string
+  organizationId?: string
   userId: string
   category: string
   windowStart: string
   windowEnd: string
+  timeZone?: string
+  locale?: string
   status: DigestStatus
   notificationIds: string[]
   summary?: string
@@ -362,6 +369,17 @@ export interface Subscription {
   updatedAt: string
 }
 
+export interface RecipientSuppression {
+  id: string
+  tenantId?: string
+  channel: ChannelType
+  recipient: string
+  reason: string
+  permanent: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export interface InboundMessage {
   id: string
   tenantId?: string
@@ -369,6 +387,8 @@ export interface InboundMessage {
   category: "reply" | "bounce" | "complaint" | "unsubscribe" | "unknown"
   signatureValid: boolean
   payload: Record<string, unknown>
+  blindIndexes?: Record<string, string>
+  attachments?: Array<{id: string; url?: string; scanned: boolean}>
   status: InboundStatus
   receivedAt: string
   processedAt?: string
@@ -393,6 +413,7 @@ export interface NotifyAuditEntry {
 
 export interface OutboundMessage {
   notificationId: string
+  tenantId?: string
   channel: ChannelType
   to: string
   subject?: string
@@ -405,6 +426,8 @@ export interface ProviderResult {
   ok: boolean
   externalId?: string
   error?: string
+  cost?: number
+  attempts?: number
 }
 
 export interface NotificationProvider {
@@ -477,6 +500,12 @@ export interface InboundFilter {
   source?: string
 }
 
+export interface SuppressionFilter {
+  tenantId?: string
+  channel?: ChannelType
+  recipient?: string
+}
+
 export interface AuditFilter {
   tenantId?: string
   action?: string
@@ -536,6 +565,7 @@ export interface RenderedTemplate {
 
 export interface SendInput {
   userId: string
+  organizationId?: string
   recipient: string
   category: string
   template?: string
@@ -595,6 +625,9 @@ export interface DigestInput {
   category: string
   windowStart?: string
   windowEnd?: string
+  organizationId?: string
+  timeZone?: string
+  locale?: string
   tenantId?: string
   actor?: NotifyActor
 }
@@ -641,6 +674,7 @@ export interface NotifyConfigInput {
   retry?: {
     attempts?: number
     backoffMs?: number
+    timeoutMs?: number
   }
   quietHours?: QuietHours
   digests?: {
@@ -658,6 +692,17 @@ export interface NotifyConfigInput {
     sms?: {provider?: string}
     push?: {provider?: string}
     "in-app"?: {provider?: string}
+  }
+  retention?: {
+    notificationsDays?: number
+    deliveriesDays?: number
+    inboundDays?: number
+  }
+  privacy?: {
+    classifiedFields?: string[]
+  }
+  observability?: {
+    enabled?: boolean
   }
   persistence?: {
     orm?: string | null
@@ -679,6 +724,7 @@ export interface NotifyConfig {
   retry: {
     attempts: number
     backoffMs: number
+    timeoutMs: number
   }
   quietHours: QuietHours
   digests: {
@@ -692,6 +738,17 @@ export interface NotifyConfig {
     requireSignature: boolean
   }
   providers: Record<ChannelType, {provider: string}>
+  retention: {
+    notificationsDays: number
+    deliveriesDays: number
+    inboundDays: number
+  }
+  privacy: {
+    classifiedFields: string[]
+  }
+  observability: {
+    enabled: boolean
+  }
   persistence: {
     orm: string | null
     dialect: string
@@ -746,11 +803,24 @@ export interface NotifyAdapter {
   getSubscription(id: string): Promise<Subscription | null>
   findSubscription(input: {userId: string; category: string; topic?: string; tenantId?: string}): Promise<Subscription | null>
   listSubscriptions(filter?: SubscriptionFilter): Promise<Subscription[]>
+  deleteSubscription(id: string): Promise<void>
+
+  saveSuppression(suppression: RecipientSuppression): Promise<void>
+  getSuppression(id: string): Promise<RecipientSuppression | null>
+  findSuppression(input: {channel: ChannelType; recipient: string; tenantId?: string}): Promise<RecipientSuppression | null>
+  listSuppressions(filter?: SuppressionFilter): Promise<RecipientSuppression[]>
+  deleteSuppression(id: string): Promise<void>
 
   saveInbound(message: InboundMessage): Promise<void>
   getInbound(id: string): Promise<InboundMessage | null>
-  findInboundEvent(eventId: string): Promise<InboundMessage | null>
+  findInboundEvent(eventId: string, tenantId?: string): Promise<InboundMessage | null>
   listInbound(filter?: InboundFilter): Promise<InboundMessage[]>
+  deleteInbound(id: string): Promise<void>
+
+  deleteNotification(id: string): Promise<void>
+  deleteDelivery(id: string): Promise<void>
+  deletePreference(id: string): Promise<void>
+  deleteDigest(id: string): Promise<void>
 
   appendAudit(entry: NotifyAuditEntry): Promise<void>
   listAudit(filter?: AuditFilter): Promise<NotifyAuditEntry[]>
@@ -768,6 +838,66 @@ export interface NotifyModuleHooks {
     variables: Record<string, unknown>
   }) => {subject?: string; body: string} | null
   deliver?: (message: OutboundMessage) => Promise<ProviderResult | null>
+  /** Optional @raiton/i18n hook used to negotiate a content locale. */
+  resolveLocale?: (input: {
+    requested?: string
+    available: string[]
+    fallback: string
+  }) => string | null | Promise<string | null>
+  /** Optional @raiton/auth or organization table hook for default TZ/locale. */
+  organizationDefaults?: (input: {
+    tenantId?: string
+    organizationId?: string
+  }) => {timeZone?: string; locale?: string} | null | Promise<{timeZone?: string; locale?: string} | null>
+  /** Optional @raiton/vault protection hook applied to classified fields. */
+  protect?: (input: {
+    entity: string
+    field: string
+    value: unknown
+    tenantId?: string
+  }) => Promise<{value: unknown; blindIndex?: string} | null> | {value: unknown; blindIndex?: string} | null
+  unprotect?: (input: {
+    entity: string
+    field: string
+    value: unknown
+    tenantId?: string
+  }) => Promise<{value: unknown} | null> | {value: unknown} | null
+  /** Optional @raiton/compliance retention proof hook. */
+  onRetention?: (input: {
+    entity: string
+    removed: number
+    cutoff: string
+    tenantId?: string
+  }) => Promise<void> | void
+  /** Optional @raiton/compliance DSR proof hook. */
+  onDsr?: (input: {
+    action: "export" | "erase"
+    userId: string
+    tenantId?: string
+    counts: Record<string, number>
+  }) => Promise<void> | void
+  /** Optional @raiton/storage attachment hooks for inbound webhooks. */
+  storeAttachment?: (input: {
+    source: string
+    inboundId: string
+    attachment: unknown
+  }) => Promise<{id: string; url?: string} | null> | {id: string; url?: string} | null
+  scanAttachment?: (input: {
+    source: string
+    attachment: unknown
+  }) => Promise<{safe: boolean; reason?: string} | null> | {safe: boolean; reason?: string} | null
+  /** Optional @raiton/realtime push when an in-app notification is stored. */
+  publishRealtime?: (input: {
+    userId: string
+    tenantId?: string
+    notification: Notification
+  }) => Promise<void> | void
+  /** Observability sink; never invoked when observability is disabled. */
+  observe?: (input: {
+    metric: string
+    value: number
+    tags?: Record<string, string>
+  }) => void | Promise<void>
 }
 
 export interface NotifyHealthCheck {

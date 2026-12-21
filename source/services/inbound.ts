@@ -8,12 +8,15 @@ import type {
   NotifyEventContext,
 } from "../types.ts"
 import {NOTIFY_ERRORS, NotifyError} from "../errors.ts"
+import {assertCapability} from "../capabilities.ts"
 import type {NotifyAuditService} from "./audit.ts"
+import type {NotifyHookRegistry} from "./hooks.ts"
 import type {NotificationService} from "./notifications.ts"
 import type {PreferenceService} from "./preferences.ts"
 
 export interface InboundServiceDeps {
   audit: NotifyAuditService
+  hooks?: NotifyHookRegistry
   preferences: PreferenceService
   notifications: NotificationService
   now: () => number
@@ -34,6 +37,12 @@ export class InboundService {
     private readonly deps: InboundServiceDeps,
   ) {}
 
+  private requireTenant(tenantId?: string): void {
+    if (this.config.mode === "multi" && !tenantId) {
+      throw new NotifyError(NOTIFY_ERRORS.TENANT_FORBIDDEN, {surface: "inbound"})
+    }
+  }
+
   computeSignature(timestamp: string, raw: string): string {
     const secret = this.deps.secret ?? process.env[this.config.inbound.secretEnv]
     if (!secret) throw new NotifyError(NOTIFY_ERRORS.SECRET_MISSING, {env: this.config.inbound.secretEnv})
@@ -41,6 +50,8 @@ export class InboundService {
   }
 
   async receive(input: InboundInput): Promise<InboundResult> {
+    assertCapability(this.config, "inbound", {surface: "service", operation: "inbound.receive"})
+    this.requireTenant(input.tenantId)
     const source = String(input.source ?? "").trim()
     if (!source) throw new NotifyError(NOTIFY_ERRORS.INBOUND_INVALID, {field: "source"})
     const raw = input.raw ?? JSON.stringify(input.payload ?? {})
@@ -74,11 +85,22 @@ export class InboundService {
     }
 
     const eventId = input.eventId ?? String(input.payload?.eventId ?? input.payload?.id ?? "")
+    if (!eventId && this.config.inbound.requireSignature) {
+      await this.reject(source, "event-id-missing", undefined, context)
+      throw new NotifyError(NOTIFY_ERRORS.INBOUND_INVALID, {
+        field: "eventId",
+        hint: "Un identifiant d'événement est requis pour l'anti-rejeu.",
+      })
+    }
     if (eventId) {
-      const existing = await this.adapter.findInboundEvent(eventId)
+      const existing = await this.adapter.findInboundEvent(eventId, input.tenantId)
       if (existing) {
-        await this.reject(source, "replay", eventId, context)
-        throw new NotifyError(NOTIFY_ERRORS.INBOUND_REPLAY, {source, eventId})
+        const age = this.deps.now() - Date.parse(existing.receivedAt)
+        if (!Number.isFinite(age) || age <= this.config.inbound.antiReplayTtlSeconds * 1_000) {
+          await this.reject(source, "replay", eventId, context)
+          throw new NotifyError(NOTIFY_ERRORS.INBOUND_REPLAY, {source, eventId})
+        }
+        await this.adapter.deleteInbound(existing.id)
       }
     }
 
@@ -93,6 +115,19 @@ export class InboundService {
       payload: {...input.payload, eventId},
       status: "received",
       receivedAt: now,
+    }
+
+    const attachments = Array.isArray(input.payload.attachments) ? input.payload.attachments : []
+    if (attachments.length > 0) {
+      try {
+        message.attachments = await this.processAttachments(source, message.id, attachments)
+      } catch (error) {
+        message.status = "rejected"
+        message.processedAt = new Date(this.deps.now()).toISOString()
+        await this.adapter.saveInbound(message)
+        await this.reject(source, error instanceof NotifyError ? error.code : "attachment-rejected", eventId, context)
+        throw error
+      }
     }
     await this.adapter.saveInbound(message)
 
@@ -111,6 +146,7 @@ export class InboundService {
           channels,
           tenantId: input.tenantId,
           actor: {actorId: `inbound:${source}`},
+          internal: true,
         })
         action = "unsubscribed"
       } else if (category === "bounce" || category === "complaint") {
@@ -139,7 +175,7 @@ export class InboundService {
         resourceId: message.id,
         outcome: "failure",
         context,
-        detail: {source, reason: error?.message ?? String(error)},
+        detail: {source, reason: error?.code ?? error?.message ?? String(error)},
       })
       throw error
     }
@@ -149,7 +185,7 @@ export class InboundService {
       resource: "inbound",
       resourceId: message.id,
       context,
-      detail: {source, category, action},
+      detail: {source, category, action, attachments: message.attachments?.length ?? 0},
     })
     await this.deps.emit("NotifyInboundReceived", {
       inboundId: message.id,
@@ -161,7 +197,59 @@ export class InboundService {
   }
 
   async list(filter: Parameters<NotifyAdapter["listInbound"]>[0] = {}): Promise<InboundMessage[]> {
+    assertCapability(this.config, "inbound", {surface: "service", operation: "inbound.list"})
+    this.requireTenant(filter.tenantId)
     return this.adapter.listInbound(filter)
+  }
+
+  private async processAttachments(
+    source: string,
+    inboundId: string,
+    attachments: unknown[],
+  ): Promise<Array<{id: string; url?: string; scanned: boolean}>> {
+    const stored: Array<{id: string; url?: string; scanned: boolean}> = []
+    for (const attachment of attachments) {
+      let scan
+      try {
+        scan = await this.deps.hooks?.scanAttachment({source, attachment})
+      } catch (error: any) {
+        throw new NotifyError(NOTIFY_ERRORS.INBOUND_ATTACHMENT_REJECTED, {
+          source,
+          reason: error?.message ?? "scanner-error",
+        })
+      }
+      if (!scan) {
+        throw new NotifyError(NOTIFY_ERRORS.INBOUND_ATTACHMENT_REJECTED, {
+          source,
+          reason: "scanner-missing",
+          hint: "Configurez le hook scanAttachment via @raiton/storage avant d'accepter des pièces jointes.",
+        })
+      }
+      if (!scan.safe) {
+        throw new NotifyError(NOTIFY_ERRORS.INBOUND_ATTACHMENT_REJECTED, {
+          source,
+          reason: scan.reason ?? "malicious",
+        })
+      }
+      let saved
+      try {
+        saved = await this.deps.hooks?.storeAttachment({source, inboundId, attachment})
+      } catch (error: any) {
+        throw new NotifyError(NOTIFY_ERRORS.INBOUND_ATTACHMENT_REJECTED, {
+          source,
+          reason: error?.message ?? "storage-error",
+        })
+      }
+      if (!saved) {
+        throw new NotifyError(NOTIFY_ERRORS.INBOUND_ATTACHMENT_REJECTED, {
+          source,
+          reason: "storage-missing",
+          hint: "Configurez le hook storeAttachment via @raiton/storage.",
+        })
+      }
+      stored.push({id: saved.id, url: saved.url, scanned: true})
+    }
+    return stored
   }
 
   private categoryOf(payload: Record<string, unknown>): InboundMessage["category"] {

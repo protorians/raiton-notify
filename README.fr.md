@@ -17,7 +17,10 @@ bunx raiton notify init --channels email,in-app
 ```ts
 import {MemoryNotifyAdapter, createNotifyKernel} from "@raiton/notify"
 
-const kernel = await createNotifyKernel({}, {adapter: new MemoryNotifyAdapter()})
+const kernel = await createNotifyKernel(
+  {capabilities: ["email", "in-app", "templates"]},
+  {adapter: new MemoryNotifyAdapter()},
+)
 
 await kernel.templates.create({
   name: "welcome",
@@ -114,11 +117,12 @@ import {
 
 ## Contrats et surfaces
 
-- **REST** — contrats schema-first avec méthode, chemin et scopes.
-- **GraphQL** — métadonnées optionnelles déléguant aux mêmes handlers.
+- **REST** — contrats schema-first avec méthode, chemin et scopes, et `NotifyController`
+  protégé par l'authentification Raiton et les scopes.
+- **GraphQL** — résolveurs et métadonnées optionnels déléguant aux mêmes handlers et gardes.
 - **MCP** — `notify.send`, `notify.templates`, `notify.status`, `notify.preferences`,
   `notify.preferences.unsubscribe`, `notify.inbox`.
-- **CLI** — `raiton notify init|doctor|capabilities|send|template|preferences|inbox|digest|inbound|generate`.
+- **CLI** — `raiton notify init|doctor|capabilities|send|template|preferences|inbox|digest|inbound|privacy|generate`.
 - **CQRS** — une commande/requête par action, réutilisée par toutes les surfaces.
 - **Persistance** — contrat `NotifyAdapter` ORM-agnostique, adaptateur mémoire et générateur.
 - **Événements** — événements typés avec horodatage UTC, acteur et tenant.
@@ -129,9 +133,12 @@ import {
 
 - `defaultLocale: "fr"`, `defaultChannels: ["email", "in-app"]`
 - `templates.strict: true`
-- `retry.attempts: 3`
+- `retry.attempts: 3`, `retry.backoffMs: 1000`, `retry.timeoutMs: 30000`
 - `inbound.requireSignature: true` et `inbound.secretEnv: "INBOUND_WEBHOOK_SECRET"`
 - `quietHours: 22:00–08:00 UTC`, priorité critique exceptée
+- `retention` : `notificationsDays: 365`, `deliveriesDays: 180`, `inboundDays: 180`
+- `privacy.classifiedFields: ["Notification.recipient"]`
+- `observability.enabled: false` (coût nul des hooks lorsqu'il est désactivé)
 
 Un secret de webhook entrant absents fait échouer le démarrage lorsque la capacité `inbound`
 est active.
@@ -149,18 +156,27 @@ et un lien de documentation. Voir [docs/errors.fr.md](./docs/errors.fr.md). Exem
 
 ## Implémentation livrée
 
-- Configuration validée, contrôle fail-closed de l'adaptateur et des secrets, kernel et plugin.
-- Registre de canaux et fournisseurs avec retries, fallback et santé fournisseur.
+- Configuration validée, contrôle fail-closed des opérations d'adaptateur, détection de copies
+  multiples, montages idempotents au rechargement, secrets, kernel et plugin.
+- Gating de capacités partagé par REST, GraphQL, MCP, CQRS, CLI, Studio et jobs.
+- Isolation multi-tenant fail-closed avec tenant résolu côté serveur.
+- Registre de canaux et fournisseurs avec retries, backoff, timeout, quotas, fallback et santé.
 - Versions de templates immuables, rendu, aperçu, dépréciation et date de retrait.
 - Décisions de préférences avec priorité utilisateur/organisation, plages horaires, locale et
   preuve de désabonnement.
-- Livraison multicanal, enregistrements de livraison, transitions de statut et webhooks.
-- Boîte in-app avec lecture, archivage et badge.
-- Digests avec fenêtres, agrégation et exécution idempotente.
-- Webhooks entrants signés avec HMAC, tolérance de timestamp, anti-rejeu et routage.
-- CQRS, REST, MCP, outils d'agents, ressources Studio, métadonnées GraphQL et jobs.
+- Livraison multicanal, préférences figées, négociation de locale, livraisons, transitions de
+  statut, événements rebond/plainte et suppression des destinataires.
+- Boîte in-app avec lecture, archivage, badge et hook temps réel optionnel.
+- Digests avec fenêtres, fuseau horaire d'organisation tracé, déduplication et annulation au
+  désabonnement.
+- Webhooks entrants signés avec HMAC, tolérance de timestamp, anti-rejeu par tenant, hooks de
+  scan des pièces jointes et routage.
+- Gouvernance vie privée : export/effacement DSR, exécutions de rétention avec preuve, hooks
+  vault protect/unprotect avec index aveugles et métriques d'observabilité opt-in.
+- CQRS, contrôleur REST protégé, résolveurs GraphQL, MCP, outils d'agents, ressources Studio et
+  descripteurs de jobs.
 - Modèle de persistance canonique, génération SQL et squelette d'adaptateur ORM.
-- CLI avec sortie lisible et JSON, codes de sortie stables.
+- CLI avec sortie lisible et JSON, codes de sortie stables et confirmation des opérations destructrices.
 - Tests déterministes et snapshot versionné des contrats.
 
 ## Tests

@@ -15,6 +15,7 @@ import {
   type NotifyMode,
 } from "./types.ts"
 import {NOTIFY_ERRORS, NotifyError} from "./errors.ts"
+import {isValidLocale, LOCALE_PATTERN} from "./locale.ts"
 
 export const CONTRACT_VERSION = "1.0.0"
 export const RAITON_SUPPORTED_RANGE = ">=6.22.0-beta.48 <7.0.0"
@@ -27,7 +28,7 @@ export type Preset = (typeof PRESETS)[number]
 const MODES: NotifyMode[] = ["single", "multi"]
 const CHANNELS: ChannelType[] = ["email", "sms", "push", "in-app"]
 const DIALECTS = ["postgres", "mysql", "sqlite"]
-const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2}|-\d{3})?$/
+export {LOCALE_PATTERN}
 
 export const DEFAULT_NOTIFY_CONFIG: NotifyConfig = {
   mode: "single",
@@ -47,6 +48,7 @@ export const DEFAULT_NOTIFY_CONFIG: NotifyConfig = {
   retry: {
     attempts: 3,
     backoffMs: 1_000,
+    timeoutMs: 30_000,
   },
   quietHours: {
     start: "22:00",
@@ -68,6 +70,17 @@ export const DEFAULT_NOTIFY_CONFIG: NotifyConfig = {
     sms: {provider: "memory-sms"},
     push: {provider: "memory-push"},
     "in-app": {provider: "memory-in-app"},
+  },
+  retention: {
+    notificationsDays: 365,
+    deliveriesDays: 180,
+    inboundDays: 180,
+  },
+  privacy: {
+    classifiedFields: ["Notification.recipient"],
+  },
+  observability: {
+    enabled: false,
   },
   persistence: {
     orm: null,
@@ -146,6 +159,11 @@ function assertQuietHours(value: {start: string; end: string; timeZone: string},
   if (!value.timeZone.trim()) {
     throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {field: `${field}.timeZone`})
   }
+  try {
+    new Intl.DateTimeFormat("en-GB", {timeZone: value.timeZone}).format(new Date(0))
+  } catch {
+    throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {field: `${field}.timeZone`, value: value.timeZone})
+  }
 }
 
 export function normalizeCapability(input: CapabilityInput): CapabilityId {
@@ -198,6 +216,20 @@ export function validateCapabilityComposition(
   }
 }
 
+function assertFallbackCycles(config: NotifyConfig): void {
+  const visit = (current: ChannelType, trail: ChannelType[]): void => {
+    if (trail.includes(current)) {
+      throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {
+        field: "channels.fallback",
+        cycle: [...trail, current],
+        hint: "Supprimez le cycle dans la chaîne de fallback des canaux.",
+      })
+    }
+    for (const next of config.channels[current].fallback) visit(next, [...trail, current])
+  }
+  for (const channel of CHANNELS) visit(channel, [])
+}
+
 export function resolveNotifyConfig(
   input: NotifyConfigInput = {},
   options: CapabilityValidationOptions = {},
@@ -210,7 +242,7 @@ export function resolveNotifyConfig(
   config.mode = mode
   config.capabilities = resolveCapabilities(input.capabilities ?? DEFAULT_NOTIFY_CONFIG.capabilities)
   config.defaultLocale = String(config.defaultLocale)
-  if (!LOCALE_PATTERN.test(config.defaultLocale)) {
+  if (!isValidLocale(config.defaultLocale)) {
     throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {field: "defaultLocale", value: config.defaultLocale})
   }
   config.defaultChannels = assertChannels(config.defaultChannels, "defaultChannels")
@@ -223,6 +255,8 @@ export function resolveNotifyConfig(
   }
   assertRange(config.retry.attempts, "retry.attempts", 1, 10)
   assertRange(config.retry.backoffMs, "retry.backoffMs", 0, 300_000)
+  assertRange(config.retry.timeoutMs, "retry.timeoutMs", 10, 600_000)
+  assertFallbackCycles(config)
   assertQuietHours(config.quietHours, "quietHours")
   assertRange(config.digests.windowMinutes, "digests.windowMinutes", 1, 10_080)
   assertRange(config.digests.maxItems, "digests.maxItems", 1, 1_000)
@@ -231,6 +265,19 @@ export function resolveNotifyConfig(
   if (!config.inbound.secretEnv.trim()) {
     throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {field: "inbound.secretEnv"})
   }
+  assertRange(config.retention.notificationsDays, "retention.notificationsDays", 1, 3_650)
+  assertRange(config.retention.deliveriesDays, "retention.deliveriesDays", 1, 3_650)
+  assertRange(config.retention.inboundDays, "retention.inboundDays", 1, 3_650)
+  if (!Array.isArray(config.privacy.classifiedFields)) {
+    throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {field: "privacy.classifiedFields", value: config.privacy.classifiedFields})
+  }
+  for (const entry of config.privacy.classifiedFields) {
+    if (typeof entry !== "string" || !/^(Notification|InboundMessage)\.[A-Za-z_][A-Za-z0-9_]*$/.test(entry)) {
+      throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {field: "privacy.classifiedFields", value: entry})
+    }
+  }
+  config.privacy.classifiedFields = [...new Set(config.privacy.classifiedFields)]
+  config.observability.enabled = Boolean(config.observability.enabled)
   if (!DIALECTS.includes(config.persistence.dialect)) {
     throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {
       field: "persistence.dialect",
@@ -261,6 +308,7 @@ export async function loadProjectConfig(workdir: string): Promise<NotifyConfigIn
           file: path.relative(workdir, file),
           configVersion: parsed.configVersion,
           supported: CONFIG_VERSION,
+          hint: "Suivez docs/migration.md pour migrer la configuration.",
         })
       }
       return parsed as NotifyConfigInput

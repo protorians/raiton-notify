@@ -14,7 +14,10 @@ bun add @raiton/notify
 ```ts
 import {MemoryNotifyAdapter, createNotifyKernel} from "@raiton/notify"
 
-const kernel = await createNotifyKernel({}, {adapter: new MemoryNotifyAdapter()})
+const kernel = await createNotifyKernel(
+  {capabilities: ["email", "in-app", "templates"]},
+  {adapter: new MemoryNotifyAdapter()},
+)
 await kernel.templates.create({
   name: "welcome",
   category: "transactional",
@@ -40,16 +43,20 @@ const result = await kernel.notifications.send({
 
 ## Surfaces
 
-- REST contracts with scopes in `NOTIFY_HTTP_CONTRACTS`.
+- REST contracts with scopes in `NOTIFY_HTTP_CONTRACTS`, guarded `NotifyController` and optional
+  GraphQL resolvers.
 - MCP: `notify.send`, `notify.templates`, `notify.status`, `notify.preferences`,
   `notify.preferences.unsubscribe`, `notify.inbox`.
-- CLI: `raiton notify init|doctor|capabilities|send|template|preferences|inbox|digest|inbound|generate`.
+- CLI: `raiton notify init|doctor|capabilities|send|template|preferences|inbox|digest|inbound|privacy|generate`.
 - CQRS: one command/query per action.
 - Persistence: `NotifyAdapter`, `MemoryNotifyAdapter`, SQL/adapter generator.
+- Governance: `privacy.exportUser`, `privacy.eraseUser`, `privacy.runRetention`, vault/compliance
+  hooks, opt-in observability metrics.
 
 ## Rules
 
-- Fail closed on invalid config, missing inbound secret and unsigned webhooks.
+- Fail closed on invalid config, incomplete adapters, missing inbound secret, unsigned webhooks,
+  duplicate package copies and missing multi-tenant context.
 - Never bypass preferences, unsubscribe, quiet hours or tenant isolation.
 - Template versions are immutable.
 - Never log secrets or raw personal data.

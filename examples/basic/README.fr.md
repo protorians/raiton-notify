@@ -5,10 +5,10 @@
 ```ts
 import {MemoryNotifyAdapter, createNotifyKernel} from "@raiton/notify"
 
-const kernel = await createNotifyKernel({}, {
-  adapter: new MemoryNotifyAdapter(),
-  inboundSecret: process.env.INBOUND_WEBHOOK_SECRET,
-})
+const kernel = await createNotifyKernel(
+  {capabilities: ["email", "in-app", "templates"]},
+  {adapter: new MemoryNotifyAdapter()},
+)
 
 await kernel.templates.create({
   name: "welcome",

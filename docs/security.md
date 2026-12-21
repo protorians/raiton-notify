@@ -4,9 +4,11 @@
 
 ## Tenancy and authorization
 
-- In multi-tenant mode, the tenant is always resolved server-side.
-- Notification, delivery, preference, digest and inbound reads never cross tenants.
-- A foreign or unknown tenant returns the same refusal and never reveals existence.
+- In multi-tenant mode, the tenant is always resolved server-side and a missing tenant is refused.
+- Notification, delivery, preference, template, digest, inbox and inbound reads never cross tenants.
+- A missing, foreign or unknown tenant returns the same refusal and never reveals existence.
+- REST controllers and GraphQL resolvers enforce Raiton authentication guards and module scopes
+  before delegating to the same CQRS handlers as MCP and the CLI.
 
 ## Preferences and consent
 
@@ -20,10 +22,12 @@
 
 - Inbound webhooks require an HMAC-SHA256 signature over `timestamp.raw`.
 - The timestamp must fall inside `inbound.toleranceSeconds`.
-- Event ids are checked for replay before processing.
+- Event ids are required for signed webhooks and checked for replay per tenant before processing.
 - A missing secret fails closed when `inbound.requireSignature` is true.
+- Inbound attachments are scanned through the optional storage hook before processing and the
+  webhook is rejected if no scanner is configured.
 - Bounce, complaint and unsubscribe events update delivery or preference state with an audit
-  trail.
+  trail; permanent bounces suppress the recipient per channel.
 
 ## Templates
 
@@ -35,9 +39,12 @@
 ## Secrets and personal data
 
 - Provider tokens and webhook secrets are never stored in templates, fixtures or logs.
-- Reference secrets through `@raiton/vault`.
+- Reference secrets through `@raiton/vault`. Classified fields (`privacy.classifiedFields`)
+  are protected at rest through the `protect`/`unprotect` hooks and expose declared blind indexes.
 - Contact information and notification payloads are classified and retained through
-  `@raiton/compliance` when enabled.
+  `@raiton/compliance` hooks: DSR export/erase and retention runs produce audit proof.
+- Observability metrics are opt-in (`observability.enabled`) and never include tokens or raw
+  personal data.
 - Logs, events, errors and snapshots never contain tokens, cookies or raw personal data.
 
 ## Provider failures
@@ -45,3 +52,5 @@
 - A failing provider is retried according to `retry.attempts`.
 - The declared fallback chain is attempted only for authorized channels.
 - Provider error rate and status are exposed through health and Studio.
+- Retries use `retry.timeoutMs` per attempt and `retry.backoffMs` between attempts.
+- Channel quotas (`perMinute`, `perDay`) refuse sends explicitly and are reported by diagnosis.

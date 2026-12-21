@@ -320,4 +320,25 @@ export class NotifyHealthHandler {
   }
 }
 
+@QueryHandler(C.ExportUserDataQuery)
+export class ExportUserDataHandler {
+  async handle(message: any) {
+    return kernel().privacy.exportUser(message.payload.userId, message.payload.tenantId)
+  }
+}
+
+@CommandHandler(C.EraseUserDataCommand)
+export class EraseUserDataHandler {
+  async handle(message: any) {
+    return kernel().privacy.eraseUser(message.payload.userId, message.payload.tenantId)
+  }
+}
+
+@CommandHandler(C.RunRetentionCommand)
+export class RunRetentionHandler {
+  async handle(message: any) {
+    return kernel().privacy.runRetention({tenantId: message.payload.tenantId, at: message.payload.at})
+  }
+}
+
 export type {TemplateStatus}

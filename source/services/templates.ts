@@ -13,6 +13,8 @@ import type {
   TemplateVersionInput,
 } from "../types.ts"
 import {NOTIFY_ERRORS, NotifyError} from "../errors.ts"
+import {assertCapability} from "../capabilities.ts"
+import {negotiateLocale, normalizeLocale} from "../locale.ts"
 import type {NotifyAuditService} from "./audit.ts"
 import type {NotifyHookRegistry} from "./hooks.ts"
 
@@ -46,7 +48,25 @@ export class TemplateService {
     private readonly deps: TemplateServiceDeps,
   ) {}
 
+  private requireTenant(tenantId?: string): void {
+    if (this.config.mode === "multi" && !tenantId) {
+      throw new NotifyError(NOTIFY_ERRORS.TENANT_FORBIDDEN, {surface: "templates"})
+    }
+  }
+
+  private async resolveTemplate(name: string, tenantId?: string): Promise<Template> {
+    this.requireTenant(tenantId)
+    const template = await this.adapter.findTemplate(name, tenantId)
+    if (!template) throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_NOT_FOUND, {template: name})
+    if (this.config.mode === "multi" && template.tenantId !== tenantId) {
+      throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_NOT_FOUND, {template: name})
+    }
+    return template
+  }
+
   async create(input: TemplateInput): Promise<{template: Template; version: TemplateVersion}> {
+    assertCapability(this.config, "templates", {surface: "service", operation: "template.create"})
+    this.requireTenant(input.tenantId)
     const name = String(input.name ?? "").trim()
     if (!name) throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_INVALID, {field: "name"})
     const channels = [...new Set(input.channels ?? [])]
@@ -68,6 +88,7 @@ export class TemplateService {
     if (!/^\d+\.\d+\.\d+$/.test(version)) {
       throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_INVALID, {field: "version", value: version})
     }
+    const locale = input.locale === undefined ? undefined : normalizeLocale(input.locale)
     const template: Template = {
       id: randomUUID(),
       tenantId: input.tenantId,
@@ -87,7 +108,7 @@ export class TemplateService {
       subject: input.subject,
       body: input.body,
       format,
-      locale: input.locale,
+      locale,
       status: "active",
       variables: [...new Set([...extractVariables(`${input.subject ?? ""} ${input.body}`), ...(input.variables ?? [])])],
       activatedAt: now,
@@ -114,8 +135,8 @@ export class TemplateService {
   }
 
   async addVersion(input: TemplateVersionInput): Promise<TemplateVersion> {
-    const template = await this.adapter.findTemplate(input.template, input.tenantId)
-    if (!template) throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_NOT_FOUND, {template: input.template})
+    assertCapability(this.config, "templates", {surface: "service", operation: "template.version"})
+    const template = await this.resolveTemplate(input.template, input.tenantId)
     const version = input.version ?? nextVersion(template.currentVersion)
     if (!/^\d+\.\d+\.\d+$/.test(version)) {
       throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_INVALID, {field: "version", value: version})
@@ -136,7 +157,7 @@ export class TemplateService {
       subject: input.subject,
       body: input.body,
       format,
-      locale: input.locale,
+      locale: input.locale === undefined ? undefined : normalizeLocale(input.locale),
       status: input.activate === false ? "draft" : "active",
       variables: [...new Set([...extractVariables(`${input.subject ?? ""} ${input.body}`), ...(input.variables ?? [])])],
       sunsetAt: input.sunsetAt,
@@ -152,6 +173,7 @@ export class TemplateService {
           ...previous,
           status: "deprecated",
           deprecatedAt: previous.deprecatedAt ?? now,
+          sunsetAt: input.sunsetAt ?? previous.sunsetAt,
           updatedAt: now,
         })
         await this.deps.emit("NotifyTemplateDeprecated", {
@@ -189,15 +211,25 @@ export class TemplateService {
     version: string
     sunsetAt?: string
     tenantId?: string
-    actor?: {actorId?: string}
+    actor?: {actorId?: string; correlationId?: string}
   }): Promise<TemplateVersion> {
-    const template = await this.adapter.findTemplate(input.template, input.tenantId)
-    if (!template) throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_NOT_FOUND, {template: input.template})
+    assertCapability(this.config, "templates", {surface: "service", operation: "template.deprecate"})
+    const template = await this.resolveTemplate(input.template, input.tenantId)
     const version = await this.adapter.findTemplateVersion(template.id, input.version)
     if (!version) throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_VERSION_NOT_FOUND, {template: input.template, version: input.version})
+    if (input.sunsetAt !== undefined && !Number.isFinite(Date.parse(input.sunsetAt))) {
+      throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_INVALID, {field: "sunsetAt", value: input.sunsetAt})
+    }
     const now = new Date(this.deps.now()).toISOString()
     const updated = {...version, status: "deprecated" as const, deprecatedAt: now, sunsetAt: input.sunsetAt ?? version.sunsetAt, updatedAt: now}
     await this.adapter.saveTemplateVersion(updated)
+    await this.deps.audit.record({
+      action: "template.deprecate",
+      resource: "template",
+      resourceId: template.id,
+      context: {tenantId: input.tenantId, actorId: input.actor?.actorId, correlationId: input.actor?.correlationId},
+      detail: {name: template.name, version: version.version, sunsetAt: updated.sunsetAt},
+    })
     await this.deps.emit("NotifyTemplateDeprecated", {
       templateId: template.id,
       name: template.name,
@@ -208,28 +240,32 @@ export class TemplateService {
   }
 
   async list(filter: Parameters<NotifyAdapter["listTemplates"]>[0] = {}): Promise<Template[]> {
+    assertCapability(this.config, "templates", {surface: "service", operation: "templates.list"})
+    this.requireTenant(filter.tenantId)
     return this.adapter.listTemplates(filter)
   }
 
-  async listVersions(templateId?: string): Promise<TemplateVersion[]> {
-    return this.adapter.listTemplateVersions(templateId)
+  async listVersions(templateId?: string, tenantId?: string): Promise<TemplateVersion[]> {
+    assertCapability(this.config, "templates", {surface: "service", operation: "templates.versions"})
+    this.requireTenant(tenantId)
+    const versions = await this.adapter.listTemplateVersions(templateId)
+    if (tenantId === undefined) return versions
+    return versions.filter(version => version.tenantId === tenantId || version.tenantId === undefined && this.config.mode !== "multi")
   }
 
   async render(name: string, options: RenderOptions = {}, tenantId?: string): Promise<RenderedTemplate> {
-    const template = await this.adapter.findTemplate(name, tenantId)
-    if (!template) throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_NOT_FOUND, {template: name})
-    const versions = await this.adapter.listTemplateVersions(template.id)
-    const version = options.version
-      ? versions.find(item => item.version === options.version)
-      : options.locale
-        ? versions.find(item => item.locale === options.locale && item.status !== "archived")
-          ?? versions.find(item => item.version === template.currentVersion)
-        : versions.find(item => item.version === template.currentVersion)
+    assertCapability(this.config, "templates", {surface: "service", operation: "templates.render"})
+    const template = await this.resolveTemplate(name, tenantId)
+    const versions = (await this.adapter.listTemplateVersions(template.id))
+      .filter(item => item.status !== "archived" && (this.config.mode !== "multi" || item.tenantId === tenantId))
+    const version = await this.selectVersion(template, versions, options)
     if (!version) {
       throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_VERSION_NOT_FOUND, {template: name, version: template.currentVersion})
     }
     const strict = options.strict ?? this.config.templates.strict
-    const locale = options.locale ?? version.locale ?? this.config.defaultLocale
+    const locale = version.locale
+      ? normalizeLocale(version.locale)
+      : normalizeLocale(negotiateLocale(options.locale, [], this.config.defaultLocale))
     let subject = version.subject
     let body = version.body
     const variables = options.variables ?? {}
@@ -249,7 +285,6 @@ export class TemplateService {
         source.replace(VARIABLE_PATTERN, (_match, variable: string) => {
           if (!(variable in variables)) {
             missing.push(variable)
-            if (strict) return `{{${variable}}}`
             return `{{${variable}}}`
           }
           const value = variables[variable]
@@ -291,8 +326,27 @@ export class TemplateService {
   }
 
   async test(name: string, options: RenderOptions = {}, tenantId?: string): Promise<{rendered: RenderedTemplate; channels: ChannelType[]}> {
-    const template = await this.adapter.findTemplate(name, tenantId)
-    if (!template) throw new NotifyError(NOTIFY_ERRORS.TEMPLATE_NOT_FOUND, {template: name})
+    const template = await this.resolveTemplate(name, tenantId)
     return {rendered: await this.render(name, options, tenantId), channels: template.channels}
+  }
+
+  private async selectVersion(
+    template: Template,
+    versions: TemplateVersion[],
+    options: RenderOptions,
+  ): Promise<TemplateVersion | undefined> {
+    if (options.version) return versions.find(item => item.version === options.version)
+    const available = [...new Set(versions.map(item => item.locale).filter((locale): locale is string => Boolean(locale)))]
+    const fallback = this.config.defaultLocale
+    const hooked = await this.deps.hooks.resolveLocale({
+      requested: options.locale ?? fallback,
+      available,
+      fallback,
+    })
+    const negotiated = hooked ?? negotiateLocale(options.locale ?? fallback, available, fallback)
+    const localized = versions.find(item =>
+      item.locale && normalizeLocale(item.locale).toLowerCase() === normalizeLocale(negotiated).toLowerCase(),
+    )
+    return localized ?? versions.find(item => item.version === template.currentVersion) ?? versions[0]
   }
 }

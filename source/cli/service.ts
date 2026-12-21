@@ -69,7 +69,17 @@ export class NotifyCliService {
       return this.cachedKernel
     }
     const config = resolveNotifyConfig(input ?? await this.input())
-    const kernel = await createNotifyKernel(config, {adapter: new MemoryNotifyAdapter()})
+    const pending: string[] = []
+    if (config.persistence.orm) {
+      const directory = path.resolve(this.workdir, config.persistence.directory)
+      for (const file of ["schema.sql", "adapter.ts"]) {
+        if (!fs.existsSync(path.join(directory, file))) pending.push(`persistence:${config.persistence.orm}/${file}`)
+      }
+    }
+    const kernel = await createNotifyKernel(config, {
+      adapter: new MemoryNotifyAdapter(),
+      migrations: {pending},
+    })
     this.cachedKernel = kernel
     NotifyRuntime.use(kernel)
     return kernel
@@ -105,6 +115,12 @@ export class NotifyCliService {
         throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {
           file: CONFIG_FILE,
           hint: "Utilisez --force pour remplacer la configuration existante.",
+        })
+      }
+      if (fs.existsSync(target) && options.force && !options.yes && !options.dryRun) {
+        throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {
+          file: CONFIG_FILE,
+          hint: "Confirmez le remplacement avec --yes (ou utilisez --dry-run).",
         })
       }
       const files: string[] = []
@@ -389,6 +405,36 @@ export class NotifyCliService {
         tenantId: options.tenant,
       })
       return {code: 0, message: `Webhook ${result.action}.`, data: result}
+    } catch (error) {
+      return failure(error)
+    }
+  }
+
+  async privacy(options: Record<string, any> = {}): Promise<CliResult> {
+    try {
+      const kernel = await this.kernel()
+      const action = String(options.action ?? "export")
+      if (action === "export") {
+        if (!options.user) throw new NotifyError(NOTIFY_ERRORS.PERMISSION_DENIED, {field: "user"})
+        const data = await kernel.privacy.exportUser(String(options.user), options.tenant)
+        return {code: 0, data}
+      }
+      if (action === "erase") {
+        if (!options.user) throw new NotifyError(NOTIFY_ERRORS.PERMISSION_DENIED, {field: "user"})
+        if (!options.yes && !options.confirm) {
+          throw new NotifyError(NOTIFY_ERRORS.PERMISSION_DENIED, {
+            field: "confirmation",
+            hint: "Confirmez l'effacement avec --yes.",
+          })
+        }
+        const data = await kernel.privacy.eraseUser(String(options.user), options.tenant)
+        return {code: 0, message: `Données de ${options.user} effacées.`, data}
+      }
+      if (action === "retention") {
+        const data = await kernel.privacy.runRetention({tenantId: options.tenant, at: options.at})
+        return {code: 0, data}
+      }
+      throw new NotifyError(NOTIFY_ERRORS.CONFIG_INVALID, {field: "action", value: action})
     } catch (error) {
       return failure(error)
     }

@@ -3,6 +3,30 @@
 All notable changes to `@raiton/notify` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses SemVer.
 
+## [0.1.0-beta.3] — 2026-12-21
+
+### Added
+
+- Shared capability gating for REST, GraphQL, MCP, CQRS, CLI, Studio and job descriptors, plus
+  guarded `NotifyController` and optional GraphQL resolvers.
+- Fail-closed multi-tenant enforcement, adapter operation validation, duplicate package
+  detection and idempotent hot-reload mounts.
+- Retry backoff and provider timeout, channel quotas with health diagnostics, migration
+  pending detection and contract-version compatibility checks.
+- Locale negotiation, organization locale/time-zone defaults, frozen preference audit trail and
+  digest deduplication/unsubscribe cancellation.
+- Bounce/complaint events, recipient suppression, inbound attachment scanning/storage hooks and
+  per-tenant anti-replay.
+- Privacy governance: DSR export/erase, retention runs with proof, vault protect/unprotect hooks
+  with blind indexes and opt-in observability metrics.
+- CLI `privacy` command and confirmation requirement for destructive operations.
+
+### Changed
+
+- Adapter contract adds suppression and deletion operations; regenerate persistence skeletons.
+- Health checks now cover quotas, disabled providers and pending migrations without applying
+  them automatically.
+
 ## [0.1.0-beta.2] — 2026-12-17
 
 ### Changed
