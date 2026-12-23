@@ -1,6 +1,6 @@
 import "reflect-metadata"
 import {Authenticate, Public, Scopes} from "raiton/auth"
-import {Body, Controllable, Get, HealthCheck, Post, Query, Req} from "raiton/framework"
+import {Body, Controllable, Get, HealthCheck, Hookable, Post, Query, Req} from "raiton/framework"
 import {Input, Output} from "raiton/contracts"
 import {notifyHealth} from "../plugin.ts"
 import {requestContext, run} from "../http/helpers.ts"
@@ -22,6 +22,7 @@ import {
   View,
 } from "../http/contracts.ts"
 
+@Hookable()
 @Controllable("/notify")
 export class NotifyController {
   @Get("/health")

@@ -2,6 +2,7 @@ import "reflect-metadata"
 import {Arg, GqlContext, Mutation, Query, Resolver} from "raiton/graphql"
 import {Authenticate} from "raiton/auth"
 import {t} from "raiton/contracts"
+import {Hookable} from "raiton/framework"
 import {requestContext} from "../http/helpers.ts"
 import * as C from "../cqrs/contracts.ts"
 import {dispatchCommand, dispatchQuery} from "../cqrs/dispatch.ts"
@@ -16,6 +17,7 @@ function mutationOptions(contract: string) {
 }
 
 /** Optional GraphQL surface delegating to the same CQRS handlers as REST. */
+@Hookable()
 @Resolver("NotifyQuery")
 @Authenticate("jwt")
 export class NotifyGraphQLResolver {
@@ -104,6 +106,7 @@ export class NotifyGraphQLResolver {
   }
 }
 
+@Hookable()
 @Resolver("NotifyMutation")
 @Authenticate("jwt")
 export class NotifyGraphQLMutationResolver {

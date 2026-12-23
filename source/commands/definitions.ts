@@ -65,7 +65,7 @@ export abstract class NotifyDomainCommand extends RaitonCommand {
 export default class NotifyCommand extends NotifyDomainCommand {
   readonly name = "notify"
   readonly description = "Notifications (@raiton/notify)"
-  readonly version = "0.1.0"
+  readonly version = "0.1.0-beta.4"
 
   register(): void {
     const notify = this.notifyParent

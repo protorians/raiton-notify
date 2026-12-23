@@ -1,4 +1,4 @@
-import {McpArg, McpServer, McpTool} from "raiton/framework"
+import {Hookable, McpArg, McpServer, McpTool} from "raiton/framework"
 import type {ChannelType, NotificationPriority, NotificationStatus} from "../types.ts"
 import {NotifyRuntime} from "../kernel.ts"
 import {capabilitiesForMcp, requirementSatisfied} from "../capabilities.ts"
@@ -14,9 +14,10 @@ function kernel() {
  * services as HTTP, CLI and Studio: authorization, preferences and tenant
  * resolution are not reimplemented here.
  */
+@Hookable()
 @McpServer({
   name: "notify",
-  version: "0.1.0",
+  version: "0.1.0-beta.4",
   path: "/__raiton/mcp/notify",
   description: "Notifications multicanal : email, SMS, push, in-app, templates, préférences, digests et webhooks entrants.",
   exposeDestructive: true,

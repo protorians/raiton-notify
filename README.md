@@ -5,7 +5,7 @@
 > Multi-channel delivery: email, SMS, push, in-app, versioned templates, preferences, digests and inbound webhooks.
 
 **Family**: Application Services & DX  
-**Target framework**: Raiton `6.22.0-beta.48`
+**Target framework**: Raiton `6.23.2-beta.51`
 
 ## Quick start
 

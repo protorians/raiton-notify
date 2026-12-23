@@ -1,4 +1,5 @@
 import {CommandHandler, QueryHandler} from "raiton/cqrs"
+import {Hookable} from "raiton/framework"
 import {NotifyRuntime} from "../kernel.ts"
 import type {
   ChannelType,
@@ -23,6 +24,7 @@ function actorOf(payload: Record<string, any>): NotifyActor {
   }
 }
 
+@Hookable()
 @CommandHandler(C.SendNotificationCommand)
 export class SendNotificationHandler {
   async handle(message: any) {
@@ -43,6 +45,7 @@ export class SendNotificationHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.GetNotificationQuery)
 export class GetNotificationHandler {
   async handle(message: any) {
@@ -50,6 +53,7 @@ export class GetNotificationHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.ListNotificationsQuery)
 export class ListNotificationsHandler {
   async handle(message: any) {
@@ -63,6 +67,7 @@ export class ListNotificationsHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.RecordDeliveryEventCommand)
 export class RecordDeliveryEventHandler {
   async handle(message: any) {
@@ -78,6 +83,7 @@ export class RecordDeliveryEventHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.CreateTemplateCommand)
 export class CreateTemplateHandler {
   async handle(message: any) {
@@ -97,6 +103,7 @@ export class CreateTemplateHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.AddTemplateVersionCommand)
 export class AddTemplateVersionHandler {
   async handle(message: any) {
@@ -116,6 +123,7 @@ export class AddTemplateVersionHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.DeprecateTemplateCommand)
 export class DeprecateTemplateHandler {
   async handle(message: any) {
@@ -129,6 +137,7 @@ export class DeprecateTemplateHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.ListTemplatesQuery)
 export class ListTemplatesHandler {
   async handle(message: any) {
@@ -140,6 +149,7 @@ export class ListTemplatesHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.PreviewTemplateQuery)
 export class PreviewTemplateHandler {
   async handle(message: any) {
@@ -150,6 +160,7 @@ export class PreviewTemplateHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.SetPreferenceCommand)
 export class SetPreferenceHandler {
   async handle(message: any) {
@@ -167,6 +178,7 @@ export class SetPreferenceHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.ListPreferencesQuery)
 export class ListPreferencesHandler {
   async handle(message: any) {
@@ -179,6 +191,7 @@ export class ListPreferencesHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.UnsubscribeCommand)
 export class UnsubscribeHandler {
   async handle(message: any) {
@@ -192,6 +205,7 @@ export class UnsubscribeHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.InboxListQuery)
 export class InboxHandler {
   async handle(message: any) {
@@ -205,6 +219,7 @@ export class InboxHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.InboxBadgeQuery)
 export class InboxBadgeHandler {
   async handle(message: any) {
@@ -212,6 +227,7 @@ export class InboxBadgeHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.MarkInboxReadCommand)
 export class MarkInboxReadHandler {
   async handle(message: any) {
@@ -223,6 +239,7 @@ export class MarkInboxReadHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.ArchiveInboxCommand)
 export class ArchiveInboxHandler {
   async handle(message: any) {
@@ -234,6 +251,7 @@ export class ArchiveInboxHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.CreateDigestCommand)
 export class CreateDigestHandler {
   async handle(message: any) {
@@ -248,6 +266,7 @@ export class CreateDigestHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.RunDigestCommand)
 export class RunDigestHandler {
   async handle(message: any) {
@@ -255,6 +274,7 @@ export class RunDigestHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.ListDigestsQuery)
 export class ListDigestsHandler {
   async handle(message: any) {
@@ -266,6 +286,7 @@ export class ListDigestsHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.ReceiveInboundCommand)
 export class ReceiveInboundHandler {
   async handle(message: any) {
@@ -281,6 +302,7 @@ export class ReceiveInboundHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.ListInboundQuery)
 export class ListInboundHandler {
   async handle(message: any) {
@@ -292,6 +314,7 @@ export class ListInboundHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.ListChannelsQuery)
 export class ListChannelsHandler {
   async handle(_message: any) {
@@ -299,6 +322,7 @@ export class ListChannelsHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.UpdateChannelCommand)
 export class UpdateChannelHandler {
   async handle(message: any) {
@@ -313,6 +337,7 @@ export class UpdateChannelHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.NotifyHealthQuery)
 export class NotifyHealthHandler {
   async handle(_message: any) {
@@ -320,6 +345,7 @@ export class NotifyHealthHandler {
   }
 }
 
+@Hookable()
 @QueryHandler(C.ExportUserDataQuery)
 export class ExportUserDataHandler {
   async handle(message: any) {
@@ -327,6 +353,7 @@ export class ExportUserDataHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.EraseUserDataCommand)
 export class EraseUserDataHandler {
   async handle(message: any) {
@@ -334,6 +361,7 @@ export class EraseUserDataHandler {
   }
 }
 
+@Hookable()
 @CommandHandler(C.RunRetentionCommand)
 export class RunRetentionHandler {
   async handle(message: any) {
